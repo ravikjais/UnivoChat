@@ -4,7 +4,7 @@ define('APP_NAME',    'UnivoChat');
 // Also part of the cache-buster on style.css and app.js — see asset_url(),
 // which adds each file's modification time so an edit reaches browsers even
 // when this is not bumped.
-define('APP_VERSION', '2.6.1');
+define('APP_VERSION', '3.3.0');
 define('TIMEZONE',    'Asia/Kolkata');
 
 date_default_timezone_set(TIMEZONE);
@@ -186,6 +186,9 @@ define('ARCHIVE_EXTS', ['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'xz', 'zs
 // never turns into an unbounded query.
 define('MEDIA_PANEL_LIMIT', 300);
 
+// Longest description shown in the Shared Links table, in characters.
+define('LINK_CONTEXT_LEN', 200);
+
 // ─── Feature flags ────────────────────────────────────────────────────────────
 /**
  * Camera capture and voice notes.
@@ -207,6 +210,18 @@ define('MEDIA_PANEL_LIMIT', 300);
  */
 define('FEATURE_CAMERA', true);
 define('FEATURE_VOICE',  true);
+
+/**
+ * The weather on the dashboard (includes/weather.php). The city comes from the
+ * network part of the visitor's address, asked of GeoJS or ipwho.is by this
+ * server; the weather from Open-Meteo. No browser is asked where it is. Set to
+ * false and nothing is asked of anybody.
+ *
+ * Open-Meteo is free for non-commercial use and needs no key. With a paid plan,
+ * put its key in config.local.php and the paid service is used instead.
+ */
+defined('FEATURE_WEATHER') || define('FEATURE_WEATHER', true);
+defined('WEATHER_API_KEY') || define('WEATHER_API_KEY', '');
 
 /**
  * Voice notes. Recorded in the browser by MediaRecorder, which picks its own
@@ -376,6 +391,7 @@ define('MSG_POLL_INTERVAL', 3000);    // ms – active conversation
 // who walked away could go three quarters of a minute without being notified.
 define('STATUS_INTERVAL',   25000);   // ms – online heartbeat
 define('USERS_INTERVAL',    10000);   // ms – contact list refresh
+define('LINKS_INTERVAL',    10000);   // ms – Shared Links table, while it is open
 // Levels and badges are the coldest thing the app polls: the endpoint
 // re-evaluates eighteen predicates and recomputes derived figures, and nobody
 // is waiting on the answer. A minute is often enough for a reward to feel
@@ -401,6 +417,14 @@ define('GAMIFY_POLL_INTERVAL', 60000);
 define('FEATURE_GAMIFY_UI', false);
 define('TYPING_TTL',        5);       // seconds
 define('ONLINE_TTL',        90);      // seconds before a user is marked offline
+
+// ─── Attendance & Leave ───────────────────────────────────────────────────────
+// Who attendance and leave questions go to until a member is given a manager of
+// their own. Looked up by name in the user directory once and remembered by id;
+// an admin can choose somebody else in the module's settings. '' for nobody.
+define('ATTENDANCE_CONTACT_NAME', 'Neetika');
+// Weekly offs until an admin saves others: 0 = Sunday … 6 = Saturday.
+define('ATTENDANCE_WEEK_OFFS', [0, 6]);
 
 // ─── Calls (WebRTC) ───────────────────────────────────────────────────────────
 /**
@@ -527,9 +551,18 @@ define('RESET_MAX_PER_HOUR', 4);      // per account
 define('RESET_MAX_PER_IP',   12);     // per requesting address, per hour
 
 // ─── Session ──────────────────────────────────────────────────────────────────
+// The PHP session is only a cache of who is signed in. What keeps somebody
+// signed in is the device cookie below, matched against `user_sessions`: when
+// the PHP session runs out, is cleaned up by the host, or the browser is
+// restarted, includes/auth.php quietly starts a new one from it. Nobody is
+// signed out for being idle — only by signing out, or by being revoked.
 define('SESSION_LIFETIME', 86400);    // 24 hours
 define('SESSION_NAME',     'UNIVOCHAT_SESSID');
 define('SESSION_REFRESH',  15);       // seconds between role/status re-checks
+define('AUTH_COOKIE',      'UNIVOCHAT_AUTH');
+// 400 days is the longest any browser will keep a cookie. It is renewed daily
+// while the app is in use, so it only runs out on a device left unused that long.
+define('AUTH_COOKIE_TTL',  400 * 86400);
 
 // ─── URL helper ───────────────────────────────────────────────────────────────
 // Returns the web-root-relative path of the app, e.g. "/UnivoChat/login.php".

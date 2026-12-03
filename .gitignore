@@ -10,6 +10,7 @@
 /backup/
 /sql/*
 !/sql/univochat_schema.sql
+!/sql/.htaccess
 
 # User uploads
 /uploads/avatars/*

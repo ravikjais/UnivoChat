@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/palettes.php';
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/attendance.php';
 require_admin();
 
 $me = current_user();
@@ -67,19 +69,22 @@ $users = fetch_all(
 $myId = (int)$me['id'];
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"<?= palette_attr() ?>>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="<?= palette_page_colour() ?>">
 <title>Admin Panel – UnivoChat</title>
+<link rel="stylesheet" href="<?= asset_url('assets/css/theme.css') ?>">
+<link rel="stylesheet" href="<?= asset_url('assets/css/palettes.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/css/style.css') ?>">
-<link rel="icon" href="<?= base_url('assets/icons/icon.svg') ?>">
+<link rel="icon" type="image/png" href="<?= asset_url('assets/icons/logo-64.png') ?>">
 </head>
 <body class="admin-body">
 
 <nav class="admin-nav">
   <div class="admin-nav-brand">
-    <img src="<?= base_url('assets/icons/icon.svg') ?>" alt="" width="28">
+    <img src="<?= asset_url('assets/icons/logo-192.png') ?>" alt="" width="40" height="40">
     <span>UnivoChat Admin</span>
   </div>
   <div class="admin-nav-links">
@@ -92,27 +97,27 @@ $myId = (int)$me['id'];
 
   <!-- Stats row -->
   <div class="stat-grid">
-    <div class="stat-card" style="--c:#2450DC">
+    <div class="stat-card is-approved">
       <div class="stat-num"><?= $stats['approved'] ?></div>
       <div class="stat-label">Approved</div>
     </div>
-    <div class="stat-card" style="--c:#FFA726">
+    <div class="stat-card is-pending">
       <div class="stat-num"><?= $stats['pending'] ?></div>
       <div class="stat-label">Pending</div>
     </div>
-    <div class="stat-card" style="--c:#FF4444">
+    <div class="stat-card is-rejected">
       <div class="stat-num"><?= $stats['rejected'] ?></div>
       <div class="stat-label">Rejected</div>
     </div>
-    <div class="stat-card" style="--c:#8696a0">
+    <div class="stat-card is-disabled">
       <div class="stat-num"><?= $stats['disabled'] ?></div>
       <div class="stat-label">Disabled</div>
     </div>
-    <div class="stat-card" style="--c:#25D366">
+    <div class="stat-card is-messages">
       <div class="stat-num"><?= $stats['messages'] ?></div>
       <div class="stat-label">Messages</div>
     </div>
-    <div class="stat-card" style="--c:#29B6F6">
+    <div class="stat-card is-groups">
       <div class="stat-num"><?= $stats['groups'] ?></div>
       <div class="stat-label">Groups</div>
     </div>
@@ -121,7 +126,7 @@ $myId = (int)$me['id'];
   <!-- Filter tabs -->
   <div class="filter-tabs">
     <?php foreach (['pending','approved','rejected','disabled','all'] as $f): ?>
-    <a href="?filter=<?= $f ?>" class="filter-tab <?= $filter === $f ? 'active' : '' ?>">
+    <a href="?filter=<?= $f ?>" class="filter-tab <?= $filter === $f ? 'active' : '' ?>" <?= $filter === $f ? 'aria-current="page"' : '' ?>>
       <?= ucfirst($f) ?>
       <?php if ($f !== 'all' && isset($stats[$f])): ?>
       <span class="badge"><?= $stats[$f] ?></span>
@@ -320,5 +325,9 @@ function doAction(btn, uid, action) {
     });
 }
 </script>
+<?= att_reminder_link() ?>
+<script src="<?= asset_url('assets/js/lib/lenis.min.js') ?>"></script>
+<script src="<?= asset_url('assets/js/motion.js') ?>"></script>
+
 </body>
 </html>

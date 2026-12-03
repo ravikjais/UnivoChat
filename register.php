@@ -30,17 +30,18 @@ $token = csrf_token();
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#2450DC">
+<meta name="theme-color" content="#E5EAF3">
 <title>Register – UnivoChat</title>
 <link rel="manifest" href="<?= base_url('manifest.json') ?>">
+<link rel="stylesheet" href="<?= asset_url('assets/css/theme.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/css/style.css') ?>">
-<link rel="icon" href="<?= base_url('assets/icons/icon.svg') ?>">
+<link rel="icon" type="image/png" href="<?= asset_url('assets/icons/logo-64.png') ?>">
 </head>
 <body class="auth-body">
 
 <div class="auth-card">
   <div class="auth-logo">
-    <img src="<?= base_url('assets/icons/icon.svg') ?>" alt="UnivoChat" width="64">
+    <img src="<?= asset_url('assets/icons/logo-192.png') ?>" alt="" width="84" height="84">
     <h1>Create Account</h1>
     <p>Join UnivoChat today</p>
   </div>
@@ -58,25 +59,25 @@ $token = csrf_token();
     <input type="hidden" name="csrf_token" value="<?= e($token) ?>">
 
     <div class="form-group">
-      <label class="form-label">Full Name</label>
-      <input type="text" name="full_name" class="form-input" placeholder="John Doe"
+      <label class="form-label" for="regName">Full Name</label>
+      <input type="text" name="full_name" id="regName" class="form-input" placeholder="John Doe"
              value="<?= e($old['full_name'] ?? '') ?>" required>
     </div>
 
     <div class="form-group">
-      <label class="form-label">Username</label>
-      <input type="text" name="username" class="form-input" placeholder="john_doe"
+      <label class="form-label" for="regUser">Username</label>
+      <input type="text" name="username" id="regUser" class="form-input" placeholder="john_doe"
              value="<?= e($old['username'] ?? '') ?>" required>
     </div>
 
     <div class="form-group">
-      <label class="form-label">Email</label>
-      <input type="email" name="email" class="form-input" placeholder="you@example.com"
+      <label class="form-label" for="regEmail">Email</label>
+      <input type="email" name="email" id="regEmail" class="form-input" placeholder="you@example.com"
              value="<?= e($old['email'] ?? '') ?>" required autocomplete="email">
     </div>
 
     <div class="form-group">
-      <label class="form-label">Password <span class="text-muted">(min 6 chars)</span></label>
+      <label class="form-label" for="regPwd">Password <span class="text-muted">(min 6 chars)</span></label>
       <div class="input-eye-wrap">
         <input type="password" name="password" id="regPwd" class="form-input"
                placeholder="••••••••" required autocomplete="new-password">
@@ -95,11 +96,12 @@ $token = csrf_token();
   <p class="auth-footer">Already have an account? <a href="<?= base_url('login.php') ?>">Sign in</a></p>
 </div>
 
+<div class="auth-mascot"><img src="<?= asset_url('assets/icons/mascot-join.webp') ?>" width="574" height="800" alt=""></div>
+
 <script>
 function togglePwd(id, btn) {
   const inp = document.getElementById(id);
   inp.type = inp.type === 'password' ? 'text' : 'password';
-  btn.style.opacity = inp.type === 'text' ? '1' : '0.5';
   btn.setAttribute('aria-pressed', inp.type === 'text' ? 'true' : 'false');
 }
 </script>

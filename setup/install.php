@@ -50,6 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 `password`    VARCHAR(255) NOT NULL,
                 `full_name`   VARCHAR(100) NOT NULL,
                 `avatar`      VARCHAR(255) DEFAULT NULL,
+                `palette`     VARCHAR(20)  DEFAULT NULL,
                 `role`        ENUM('user','admin','superadmin') NOT NULL DEFAULT 'user',
                 `status`      ENUM('pending','approved','rejected','disabled') NOT NULL DEFAULT 'pending',
                 `is_online`   TINYINT(1) NOT NULL DEFAULT 0,
@@ -247,6 +248,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ADD `last_focus_at` TIMESTAMP NULL DEFAULT NULL AFTER `last_active`");
             $added[] = 'users.last_focus_at';
         }
+        // Each person's colour palette; NULL is the default one.
+        if (!$hasColumn('users', 'palette')) {
+            $pdo->exec("ALTER TABLE `users`
+                        ADD `palette` VARCHAR(20) NULL DEFAULT NULL AFTER `avatar`");
+            $added[] = 'users.palette';
+        }
         if ($added) {
             $done[] = 'Added new columns: <code>'
                     . implode('</code>, <code>', array_map('e', $added)) . '</code>.';
@@ -409,6 +416,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ");
         $done[] = 'Table <code>password_resets</code> is ready.';
 
+        // ── Signed-in browsers ────────────────────────────────────────────
+        // What keeps people signed in between visits (see includes/auth.php).
+        // Only the SHA-256 of a cookie's secret half is stored; deleting a row
+        // signs that browser out.
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS `user_sessions` (
+                `id`           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `user_id`      INT UNSIGNED NOT NULL,
+                `selector`     CHAR(24)     NOT NULL,
+                `token_hash`   CHAR(64)     NOT NULL,
+                `csrf_token`   CHAR(64)     NOT NULL,
+                `created_at`   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                `last_seen_at` TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uq_session_selector` (`selector`),
+                KEY `idx_session_user` (`user_id`),
+                KEY `idx_session_seen` (`last_seen_at`),
+                CONSTRAINT `fk_session_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        ");
+        $done[] = 'Table <code>user_sessions</code> is ready.';
+
         // ── Calls ─────────────────────────────────────────────────────────
         // One row per call attempt, kept as the call log. `last_seen_*` is
         // each side's heartbeat: a call whose side stops polling is ended by
@@ -530,6 +559,135 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $done[] = $seeded
             ? 'Scored ' . $seeded . ' existing account' . ($seeded === 1 ? '' : 's') . ' from their history.'
             : 'Gamification stats are already in place.';
+
+        // ── Attendance & Leave ────────────────────────────────────────────
+        // One record per member per date, and one credit per member, type and
+        // month: both are what the keys below enforce. See includes/attendance.php.
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS `attendance_members` (
+                `user_id` int(10) unsigned NOT NULL,
+                `enabled` tinyint(1) NOT NULL DEFAULT 0,
+                `manager_id` int(10) unsigned DEFAULT NULL,
+                `cl_monthly` decimal(5,2) NOT NULL DEFAULT 0.00,
+                `credit_from` char(7) DEFAULT NULL,
+                `updated_by` int(10) unsigned DEFAULT NULL,
+                `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+                `updated_at` timestamp NOT NULL DEFAULT current_timestamp(),
+                PRIMARY KEY (`user_id`),
+                KEY `idx_att_member_manager` (`manager_id`),
+                KEY `idx_att_member_by` (`updated_by`),
+                CONSTRAINT `fk_att_member_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+                CONSTRAINT `fk_att_member_manager` FOREIGN KEY (`manager_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+                CONSTRAINT `fk_att_member_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        ");
+        $done[] = 'Table <code>attendance_members</code> is ready.';
+
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS `attendance_access` (
+                `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+                `user_id` int(10) unsigned NOT NULL,
+                `start_date` date NOT NULL,
+                `end_date` date DEFAULT NULL,
+                `opened_by` int(10) unsigned DEFAULT NULL,
+                `closed_by` int(10) unsigned DEFAULT NULL,
+                `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+                PRIMARY KEY (`id`),
+                KEY `idx_att_access_user` (`user_id`,`start_date`),
+                KEY `idx_att_access_opened` (`opened_by`),
+                KEY `idx_att_access_closed` (`closed_by`),
+                CONSTRAINT `fk_att_access_closed` FOREIGN KEY (`closed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+                CONSTRAINT `fk_att_access_opened` FOREIGN KEY (`opened_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+                CONSTRAINT `fk_att_access_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        ");
+        $done[] = 'Table <code>attendance_access</code> is ready.';
+
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS `attendance_records` (
+                `user_id` int(10) unsigned NOT NULL,
+                `att_date` date NOT NULL,
+                `code` enum('P','L','WFH','WO','H','CO') NOT NULL,
+                `leave_type` enum('CL','PL') DEFAULT NULL,
+                `occasion` varchar(100) DEFAULT NULL,
+                `booking` char(16) DEFAULT NULL,
+                `created_by` int(10) unsigned DEFAULT NULL,
+                `updated_by` int(10) unsigned DEFAULT NULL,
+                `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+                `updated_at` timestamp NOT NULL DEFAULT current_timestamp(),
+                PRIMARY KEY (`user_id`,`att_date`),
+                KEY `idx_att_record_date` (`att_date`),
+                KEY `idx_att_record_booking` (`user_id`,`booking`),
+                KEY `idx_att_record_created` (`created_by`),
+                KEY `idx_att_record_updated` (`updated_by`),
+                CONSTRAINT `fk_att_record_created` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+                CONSTRAINT `fk_att_record_updated` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+                CONSTRAINT `fk_att_record_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        ");
+        $done[] = 'Table <code>attendance_records</code> is ready.';
+
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS `attendance_changes` (
+                `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+                `user_id` int(10) unsigned NOT NULL,
+                `att_date` date NOT NULL,
+                `old_value` varchar(8) DEFAULT NULL,
+                `new_value` varchar(8) DEFAULT NULL,
+                `changed_by` int(10) unsigned DEFAULT NULL,
+                `changed_at` timestamp NOT NULL DEFAULT current_timestamp(),
+                PRIMARY KEY (`id`),
+                KEY `idx_att_change_day` (`user_id`,`att_date`),
+                KEY `idx_att_change_by` (`changed_by`),
+                CONSTRAINT `fk_att_change_by` FOREIGN KEY (`changed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+                CONSTRAINT `fk_att_change_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        ");
+        $done[] = 'Table <code>attendance_changes</code> is ready.';
+
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS `attendance_holidays` (
+                `holiday_date` date NOT NULL,
+                `name` varchar(100) DEFAULT NULL,
+                `created_by` int(10) unsigned DEFAULT NULL,
+                `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+                PRIMARY KEY (`holiday_date`),
+                KEY `idx_att_holiday_by` (`created_by`),
+                CONSTRAINT `fk_att_holiday_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        ");
+        $done[] = 'Table <code>attendance_holidays</code> is ready.';
+
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS `leave_credits` (
+                `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+                `user_id` int(10) unsigned NOT NULL,
+                `leave_type` enum('CL','PL','CO') NOT NULL,
+                `amount` decimal(6,2) NOT NULL,
+                `month_key` char(7) DEFAULT NULL,
+                `note` varchar(160) DEFAULT NULL,
+                `created_by` int(10) unsigned DEFAULT NULL,
+                `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uq_credit_month` (`user_id`,`leave_type`,`month_key`),
+                KEY `idx_credit_by` (`created_by`),
+                CONSTRAINT `fk_credit_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+                CONSTRAINT `fk_credit_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        ");
+        $done[] = 'Table <code>leave_credits</code> is ready.';
+
+        // The default contact is found by name once and kept by id from then on.
+        require_once APP_ROOT . '/includes/attendance.php';
+        if (ATTENDANCE_CONTACT_NAME !== '') {
+            $stmt = $pdo->prepare('SELECT full_name FROM users WHERE id = ?');
+            $stmt->execute([att_default_contact_id()]);
+            $contact = $stmt->fetchColumn();
+            $done[]  = $contact !== false
+                ? 'Attendance questions go to <code>' . e($contact) . '</code> by default.'
+                : 'No single active account is named <code>' . e(ATTENDANCE_CONTACT_NAME) . '</code> — choose the default'
+                  . ' attendance contact in Attendance &amp; Leave, under Settings.';
+        }
 
         // ── Upload folders ────────────────────────────────────────────────
         foreach (['media', 'avatars'] as $sub) {
@@ -664,6 +822,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// Is there already an installation here, and what does it still need?
+// The button below installs or updates accordingly; both run the same steps.
+$installed = false;
+$missing   = [];
+try {
+    $probe = new PDO(
+        sprintf('mysql:host=%s;port=%d;dbname=%s;charset=%s', DB_HOST, DB_PORT, DB_NAME, DB_CHARSET),
+        DB_USER, DB_PASS,
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+    );
+    $tables    = $probe->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
+    $installed = in_array('users', $tables, true);
+    $missing   = array_values(array_diff([
+        'users', 'messages', 'message_reactions', 'push_subscriptions', 'app_settings', 'typing_status',
+        'chat_groups', 'group_members', 'group_typing', 'message_forwards', 'password_resets',
+        'user_sessions', 'calls', 'call_signals', 'user_stats', 'user_badges',
+        'attendance_members', 'attendance_access', 'attendance_records', 'attendance_changes',
+        'attendance_holidays', 'leave_credits',
+    ], $tables));
+    if ($installed && !$probe->query("SHOW COLUMNS FROM `users` LIKE 'palette'")->fetch()) {
+        $missing[] = 'users.palette';
+    }
+} catch (PDOException $e) {
+    // No database yet, or no way in: the install itself will say which.
+}
+
 // Environment checks shown before installing.
 $checks = [
     'PHP 8.1 or newer'   => PHP_VERSION_ID >= 80100,
@@ -682,34 +866,43 @@ $ready = !in_array(false, $checks, true);
 <title>UnivoChat Installer</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:system-ui,sans-serif;background:#f0f2f5;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:2rem 1rem}
+  body{font-family:system-ui,sans-serif;background:#E5EAF3;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:2rem 1rem}
   .card{background:#fff;border-radius:16px;padding:40px;width:100%;max-width:520px;box-shadow:0 4px 24px rgba(0,0,0,.1)}
-  h1{font-size:1.6rem;color:#2450DC;margin-bottom:8px}
+  h1{font-size:1.6rem;color:#506AA0;margin-bottom:8px}
   p{color:#666;margin-bottom:20px;font-size:.95rem}
-  .info{background:#EDE9FF;border-radius:8px;padding:14px;margin-bottom:16px;font-size:.9rem;color:#333;line-height:1.9}
-  code{background:#d5cfff;padding:2px 6px;border-radius:4px;font-size:.85em}
+  .info{background:#F3F6FB;border-radius:8px;padding:14px;margin-bottom:16px;font-size:.9rem;color:#1C2840;line-height:1.9}
+  code{background:#C6D4EC;padding:2px 6px;border-radius:4px;font-size:.85em}
   ul{list-style:none;font-size:.9rem;line-height:2;margin-bottom:20px}
   li.ok::before{content:"✔ ";color:#2e7d32;font-weight:700}
   li.no::before{content:"✘ ";color:#c62828;font-weight:700}
-  .btn{width:100%;padding:14px;background:#2450DC;color:#fff;border:none;border-radius:8px;font-size:1rem;font-weight:600;cursor:pointer;transition:.2s}
-  .btn:hover{background:#1B3CAE}
+  .btn{width:100%;padding:14px;background:#506AA0;color:#fff;border:none;border-radius:8px;font-size:1rem;font-weight:600;cursor:pointer;transition:.2s}
+  .btn:hover{background:#435A8C}
   .btn[disabled]{background:#bbb;cursor:not-allowed}
   .success{background:#d4edda;border:1px solid #c3e6cb;color:#155724;padding:14px;border-radius:8px;margin-top:16px;font-size:.9rem;line-height:1.9}
   .error{background:#f8d7da;border:1px solid #f5c6cb;color:#721c24;padding:14px;border-radius:8px;margin-top:16px;font-size:.9rem;word-break:break-word}
   .warn{background:#fff3cd;border:1px solid #ffe69c;color:#664d03;padding:14px;border-radius:8px;margin-top:16px;font-size:.9rem}
-  a{color:#2450DC}
+  a{color:#506AA0}
 </style>
 </head>
 <body>
 <div class="card">
-  <h1>⚡ UnivoChat Installer</h1>
+  <h1>⚡ UnivoChat <?= $installed ? 'Update' : 'Installer' ?></h1>
+  <?php if ($installed): ?>
+  <p>UnivoChat is already installed here. Updating to version <?= e(APP_VERSION) ?> only adds what is missing —
+     accounts, messages and files are left as they are.</p>
+  <?php else: ?>
   <p>Creates the database, tables, upload folders and the first superadmin account.</p>
+  <?php endif; ?>
 
   <div class="info">
     <strong>Environment:</strong> <code><?= e(APP_ENV) ?></code><br>
     <strong>Host:</strong> <code><?= e(DB_HOST) ?></code><br>
     <strong>Database:</strong> <code><?= e(DB_NAME) ?></code><br>
     <strong>User:</strong> <code><?= e(DB_USER) ?></code>
+    <?php if ($installed): ?><br>
+    <strong>To add:</strong>
+    <?= $missing ? '<code>' . implode('</code> <code>', array_map('e', $missing)) . '</code>' : 'none' ?>
+    <?php endif; ?>
   </div>
 
   <ul>
@@ -720,7 +913,7 @@ $ready = !in_array(false, $checks, true);
 
   <form method="POST">
     <button class="btn" type="submit" <?= $ready ? '' : 'disabled' ?>>
-      <?= $ready ? 'Run Installation' : 'Fix the failing checks first' ?>
+      <?= !$ready ? 'Fix the failing checks first' : ($installed ? 'Run Update' : 'Run Installation') ?>
     </button>
   </form>
 

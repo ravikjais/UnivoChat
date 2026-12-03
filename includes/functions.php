@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/uni_emoji.php';
 
 // ─── Time helpers ─────────────────────────────────────────────────────────────
 function time_ago(?string $datetime): string {
@@ -1729,6 +1730,9 @@ function message_links(?string $message, string $format = 'plain'): array {
                 $found[] = html_entity_decode($href, ENT_QUOTES | ENT_HTML5, 'UTF-8');
             }
         }
+        // …and then out of the way, so an address shown shortened inside one is
+        // not read as a second, broken link.
+        $body = preg_replace('~<a\b[^>]*\bhref="https?://[^"]*"[^>]*>.*?</a>~is', ' ', $body) ?? $body;
         $body = html_to_text($body);
     }
 
@@ -1882,7 +1886,8 @@ function long_text_filename(string $text): string {
  * @return array{ok: bool, file?: string, name?: string, msg?: string}
  */
 function long_text_attachment(string $message, string $format): array {
-    $markdown = $format === 'html' ? html_to_markdown($message) : $message;
+    // A file is read outside the app, where the faces cannot be drawn.
+    $markdown = uni_plain($format === 'html' ? html_to_markdown($message) : $message);
     $markdown = str_replace(["\r\n", "\r"], "\n", $markdown);
     if (!str_ends_with($markdown, "\n")) $markdown .= "\n";
 

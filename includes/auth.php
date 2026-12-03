@@ -26,6 +26,149 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+// ─── Staying signed in ────────────────────────────────────────────────────────
+/**
+ * One row in `user_sessions` per signed-in browser.
+ *
+ * The browser holds "selector:validator" in a long-lived cookie; the table holds
+ * the selector and only the SHA-256 of the validator, so a leaked copy of it
+ * signs nobody in (the same reasoning as reset_token_hash()). Deleting the row
+ * is what revokes that browser: its PHP session is tied to the row and is
+ * dropped on the next re-check.
+ *
+ * False until setup/install.php has created the table. Sign-in then works as it
+ * always did, lasting as long as the PHP session does.
+ */
+function user_sessions_available(): bool {
+    static $known = null;
+    return $known ??= (bool)fetch_one("SHOW TABLES LIKE 'user_sessions'");
+}
+
+/** @return array{0: string, 1: string}|null  The selector and the hash of the validator. */
+function auth_cookie_read(): ?array {
+    $value = $_COOKIE[AUTH_COOKIE] ?? '';
+    if (!is_string($value) || !preg_match('/^([a-f0-9]{24}):([a-f0-9]{64})$/', $value, $m)) return null;
+    return [$m[1], hash('sha256', $m[2])];
+}
+
+function auth_cookie_write(string $value, int $expires): void {
+    if (headers_sent()) return;
+    setcookie(AUTH_COOKIE, $value, [
+        'expires'  => $expires,
+        'path'     => session_get_cookie_params()['path'],
+        'secure'   => is_https(),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
+/** Remember this browser for $uid, replacing whatever it was remembered as. */
+function auth_session_start(int $uid): void {
+    if (!user_sessions_available()) return;
+
+    auth_session_forget();
+
+    // Rows no cookie can still point at.
+    query('DELETE FROM user_sessions WHERE last_seen_at < DATE_SUB(NOW(), INTERVAL ? SECOND)', [AUTH_COOKIE_TTL + 86400]);
+
+    $selector  = bin2hex(random_bytes(12));
+    $validator = bin2hex(random_bytes(32));
+
+    query(
+        'INSERT INTO user_sessions (user_id, selector, token_hash, csrf_token) VALUES (?,?,?,?)',
+        [$uid, $selector, hash('sha256', $validator), csrf_token()]
+    );
+    $_SESSION['auth_id'] = (int)db()->lastInsertId();
+
+    auth_cookie_write($selector . ':' . $validator, time() + AUTH_COOKIE_TTL);
+}
+
+/**
+ * Sign back in from the device cookie when the PHP session is gone.
+ *
+ * The CSRF token comes back with it, so a page that was already open carries on
+ * working. A cookie that matches nothing is left alone rather than cleared: a
+ * request that was in flight while the cookie was being replaced would
+ * otherwise wipe the new one.
+ */
+function auth_session_restore(): void {
+    if (is_logged_in()) return;
+
+    $cookie = auth_cookie_read();
+    if (!$cookie || !user_sessions_available()) return;
+
+    $row = fetch_one(
+        "SELECT s.id, s.token_hash, s.csrf_token, u.id AS user_id, u.username, u.role, u.status
+           FROM user_sessions s
+           JOIN users u ON u.id = s.user_id
+          WHERE s.selector = ? AND u.status = 'approved'",
+        [$cookie[0]]
+    );
+    if (!$row || !hash_equals($row['token_hash'], $cookie[1])) return;
+
+    session_regenerate_id(true);
+
+    $_SESSION['user_id']     = (int)$row['user_id'];
+    $_SESSION['user_role']   = $row['role'];
+    $_SESSION['user_status'] = $row['status'];
+    $_SESSION['username']    = $row['username'];
+    $_SESSION['auth_id']     = (int)$row['id'];
+    $_SESSION['csrf_token']  = $row['csrf_token'];
+    // user_refreshed_at is left unset: the next guard re-checks straight away.
+    unset($_SESSION['user_refreshed_at']);
+}
+
+/**
+ * Is this browser still allowed to be signed in? Renews its cookie once a day.
+ *
+ * @return bool False when the row has been revoked.
+ */
+function auth_session_check(): bool {
+    if (!user_sessions_available()) return true;
+
+    // Signed in before the table existed: remember this browser from here on.
+    if (empty($_SESSION['auth_id'])) {
+        auth_session_start(current_uid());
+        return true;
+    }
+
+    $row = fetch_one(
+        'SELECT selector, last_seen_at < DATE_SUB(NOW(), INTERVAL 1 DAY) AS due
+           FROM user_sessions WHERE id = ? AND user_id = ?',
+        [(int)$_SESSION['auth_id'], current_uid()]
+    );
+    if (!$row) return false;
+
+    $cookie = auth_cookie_read();
+    if ($row['due'] && $cookie && $cookie[0] === $row['selector']) {
+        query('UPDATE user_sessions SET last_seen_at = NOW() WHERE id = ?', [(int)$_SESSION['auth_id']]);
+        auth_cookie_write($_COOKIE[AUTH_COOKIE], time() + AUTH_COOKIE_TTL);
+    }
+    return true;
+}
+
+/** Delete this browser's own row, whichever way it can be identified. */
+function auth_session_forget(): void {
+    if (!user_sessions_available()) return;
+
+    if (!empty($_SESSION['auth_id'])) {
+        query('DELETE FROM user_sessions WHERE id = ?', [(int)$_SESSION['auth_id']]);
+        unset($_SESSION['auth_id']);
+    }
+    if ($cookie = auth_cookie_read()) {
+        query('DELETE FROM user_sessions WHERE selector = ? AND token_hash = ?', $cookie);
+    }
+}
+
+/** Sign an account out of every browser. */
+function revoke_user_sessions(int $uid): void {
+    if (user_sessions_available()) {
+        query('DELETE FROM user_sessions WHERE user_id = ?', [$uid]);
+    }
+}
+
+auth_session_restore();
+
 // ─── Guards ───────────────────────────────────────────────────────────────────
 function is_logged_in(): bool {
     return !empty($_SESSION['user_id']);
@@ -46,6 +189,14 @@ function refresh_session_user(bool $force = false): void {
 
     $u = fetch_one('SELECT username, role, status FROM users WHERE id = ?', [(int)$_SESSION['user_id']]);
     if (!$u) {                       // account deleted while logged in
+        $_SESSION = [];
+        session_destroy();
+        return;
+    }
+
+    // A disabled account keeps its session, so pending.php can say why; it is
+    // checked here the moment the account is allowed back in.
+    if ($u['status'] === 'approved' && !auth_session_check()) {
         $_SESSION = [];
         session_destroy();
         return;
@@ -136,7 +287,7 @@ function initials_avatar(string $name): string {
         $initials .= mb_strtoupper(mb_substr((string)end($parts), 0, 1, 'UTF-8'), 'UTF-8');
     }
 
-    $palette = ['#2F5BE8','#25D366','#FFA726','#29B6F6','#EC407A','#26A69A','#7E57C2','#EF5350'];
+    $palette = ['#506AA0','#2E7567','#8F5A1E','#2B6F95','#A8487A','#5E6B34','#7458A8','#AB4C3B'];
     $color   = $palette[abs(crc32(mb_strtolower($name, 'UTF-8'))) % count($palette)];
     $label   = htmlspecialchars($initials, ENT_QUOTES | ENT_XML1, 'UTF-8');
 
@@ -185,6 +336,7 @@ function login_user(string $email, string $password): array {
     $_SESSION['username']          = $user['username'];
     $_SESSION['user_refreshed_at'] = time();
     unset($_SESSION['csrf_token']);   // issue a fresh token for the new session
+    auth_session_start((int)$user['id']);
 
     query('UPDATE users SET is_online = 1, last_active = NOW() WHERE id = ?', [(int)$user['id']]);
 
@@ -241,8 +393,11 @@ function change_password(int $uid, string $current, string $new, string $confirm
         [password_hash($new, PASSWORD_BCRYPT, ['cost' => 12]), $uid]
     );
 
-    // The password just changed: a stolen session cookie should not survive it.
+    // The password just changed: a stolen session cookie should not survive it,
+    // on this device or any other. Only this browser stays signed in.
     session_regenerate_id(true);
+    revoke_user_sessions($uid);
+    auth_session_start($uid);
 
     return ['success' => true, 'message' => 'Your password has been changed.'];
 }
@@ -298,6 +453,9 @@ function logout_user(): never {
     if (is_logged_in()) {
         query('UPDATE users SET is_online = 0, last_active = NOW() WHERE id = ?', [current_uid()]);
     }
+
+    auth_session_forget();
+    auth_cookie_write('', time() - 42000);
 
     $_SESSION = [];
     if (ini_get('session.use_cookies')) {
@@ -455,6 +613,7 @@ function complete_password_reset(string $token, string $new, string $confirm): a
             [password_hash($new, PASSWORD_BCRYPT, ['cost' => 12]), (int)$row['user_id']]
         );
         query('UPDATE password_resets SET used_at = NOW() WHERE id = ?', [(int)$row['id']]);
+        revoke_user_sessions((int)$row['user_id']);
         $pdo->commit();
     } catch (Throwable $e) {
         $pdo->rollBack();

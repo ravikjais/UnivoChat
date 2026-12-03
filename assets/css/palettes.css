@@ -1,0 +1,158 @@
+/* ══════════════════════════════════════════════════════════════
+   UnivoChat – Colour palettes
+   Each person picks one (Profile, or the swatch on the right edge); the page carries it
+   as <html data-palette="…">. No attribute is Hydrangea, whose values are the
+   ones in theme.css. The list itself is PALETTES in includes/palettes.php.
+
+   Every palette is built from its reference swatches. Where a swatch is too
+   pale to carry white text it is darkened along its own hue, and every text
+   pair is 4.5:1 or better. Colours with a meaning (danger, success, attendance
+   statuses) stay as they are in every palette.
+   ══════════════════════════════════════════════════════════════ */
+
+:root[data-palette='arctic'] {
+  --slate: #496894; --slate-rgb: 73, 104, 148;
+  --hydrangea: #A1B2CE; --hydrangea-rgb: 161, 178, 206;
+  --powder: #BDD8F4; --powder-rgb: 189, 216, 244;
+  --petal: #E1ECF7; --petal-rgb: 225, 236, 247;
+  --slate-600: #3A5883; --slate-700: #2E4C76; --slate-800: #19365E;
+  --ink: #172541; --ink-rgb: 23, 37, 65; --ink-2: #3F4D68; --ink-3: #54627A; --pill: #0E1727; --unread: #A32B5F;
+  --paper: #FAFCFE; --paper-rgb: 250, 252, 254; --mist: #F1F8FF; --reading: #F4F9FE;
+  --msg-out: #D5E4FA; --msg-out-line: #C1D5F2; --msg-in-line: #DDE3EC;
+  --border: #DEE4ED; --border-strong: #C4CFDE; --field-border: #7B8EA8;
+  --b1-rgb: 89, 130, 187; --b2-rgb: 161, 178, 206; --b3-rgb: 189, 216, 244; --b4-rgb: 225, 236, 247; --b5-rgb: 254, 214, 206;
+  --g-ambient-base: linear-gradient(218deg, #A1B2CE 0%, #BDD8F4 30%, #EFE2E6 56%, #F1F8FF 100%);
+  --g-pale-base: linear-gradient(205deg, #EAE6EC 0%, #E1ECF7 46%, #F1F8FF 100%);
+  --g-head: linear-gradient(100deg, #F1F8FF 0%, #E1ECF7 52%, #F2E0E2 100%);
+  --g-surface-flat: #D1E3F6; --g-surface: linear-gradient(100deg, #C3DCF6 0%, #D4E5F7 58%, #E8E7EF 100%);
+  --g-accent: linear-gradient(135deg, #4D6C99 0%, #496894 48%, #395782 100%);
+  --g-accent-hover: linear-gradient(135deg, #496894 0%, #415F8B 48%, #2E4C76 100%);
+  --shadow-tint: 46, 76, 118; --shadow-deep: 25, 54, 94;
+  --sky-1: #B0CBE6; --sky-2: #FED6CE;
+  --sc-1: #A6C1DC; --sc-2: #C8DCF0; --sc-3: #FFD2C9; --sc-glow: #FCB2A4; --sc-r1: #99B3D8; --sc-r2: #6788B6; --sc-r3: #345179;
+  --a-slate-50: #F1F8FF; --a-slate-100: #E1ECF7; --a-slate-200: #C4CFDE; --a-slate-600: #54627A; --a-slate-700: #3F4D68;
+}
+
+:root[data-palette='cupcake'] {
+  --slate: #017996; --slate-rgb: 1, 121, 150;
+  --hydrangea: #78BDD4; --hydrangea-rgb: 120, 189, 212;
+  --powder: #AFE1D9; --powder-rgb: 175, 225, 217;
+  --petal: #DDEFEF; --petal-rgb: 221, 239, 239;
+  --slate-600: #006881; --slate-700: #005A71; --slate-800: #024354;
+  --ink: #002B38; --ink-rgb: 0, 43, 56; --ink-2: #2E5360; --ink-3: #476773; --pill: #021A23; --unread: #A42D61;
+  --paper: #F9FDFD; --paper-rgb: 249, 253, 253; --mist: #EEF9F9; --reading: #F2FAFA;
+  --msg-out: #CBE9F3; --msg-out-line: #B4DBE9; --msg-in-line: #D9E5EA;
+  --border: #DAE6EB; --border-strong: #BED2D9; --field-border: #6D929F;
+  --b1-rgb: 44, 141, 169; --b2-rgb: 120, 189, 212; --b3-rgb: 175, 225, 217; --b4-rgb: 221, 239, 239; --b5-rgb: 249, 172, 187;
+  --g-ambient-base: linear-gradient(218deg, #78BDD4 0%, #AFE1D9 30%, #EAD4DA 56%, #EEF9F9 100%);
+  --g-pale-base: linear-gradient(205deg, #E6DEE1 0%, #DDEFEF 46%, #EEF9F9 100%);
+  --g-head: linear-gradient(100deg, #EEF9F9 0%, #DDEFEF 52%, #EDCED4 100%);
+  --g-surface-flat: #CAE9E5; --g-surface: linear-gradient(100deg, #B9E3DD 0%, #CEEAE7 58%, #E4E2E5 100%);
+  --g-accent: linear-gradient(135deg, #0E7D9B 0%, #017996 48%, #04667F 100%);
+  --g-accent-hover: linear-gradient(135deg, #017996 0%, #03708A 48%, #005A71 100%);
+  --shadow-tint: 0, 90, 113; --shadow-deep: 2, 67, 84;
+  --sky-1: #92D7EF; --sky-2: #FBD3DA;
+  --sc-1: #93C7DA; --sc-2: #C1DFEA; --sc-3: #FFD0D8; --sc-glow: #FFADBD; --sc-r1: #87BACD; --sc-r2: #4492AB; --sc-r3: #0E596D;
+  --a-slate-50: #EEF9F9; --a-slate-100: #DDEFEF; --a-slate-200: #BED2D9; --a-slate-600: #476773; --a-slate-700: #2E5360;
+}
+
+:root[data-palette='candy'] {
+  --slate: #886097; --slate-rgb: 136, 96, 151;
+  --hydrangea: #A2B2CD; --hydrangea-rgb: 162, 178, 205;
+  --powder: #B7DCEB; --powder-rgb: 183, 220, 235;
+  --petal: #EBE8F5; --petal-rgb: 235, 232, 245;
+  --slate-600: #785086; --slate-700: #6A4479; --slate-800: #542E61;
+  --ink: #301D39; --ink-rgb: 48, 29, 57; --ink-2: #574560; --ink-3: #6B5B73; --pill: #1D1222; --unread: #A42D61;
+  --paper: #FCFBFE; --paper-rgb: 252, 251, 254; --mist: #F7F5FE; --reading: #F8F7FE;
+  --msg-out: #ECDCF3; --msg-out-line: #E0CBE8; --msg-in-line: #E7E0E9;
+  --border: #E8E1EA; --border-strong: #D4C9D9; --field-border: #9885A0;
+  --b1-rgb: 107, 129, 166; --b2-rgb: 162, 178, 205; --b3-rgb: 183, 220, 235; --b4-rgb: 235, 232, 245; --b5-rgb: 241, 177, 194;
+  --g-ambient-base: linear-gradient(218deg, #A2B2CD 0%, #B7DCEB 30%, #EED2E0 56%, #F7F5FE 100%);
+  --g-pale-base: linear-gradient(205deg, #EDD9E7 0%, #EBE8F5 46%, #F7F5FE 100%);
+  --g-head: linear-gradient(100deg, #F7F5FE 0%, #EBE8F5 52%, #EECCDB 100%);
+  --g-surface-flat: #D3E4F2; --g-surface: linear-gradient(100deg, #BCE0EF 0%, #D8E4F2 58%, #ECDDEB 100%);
+  --g-accent: linear-gradient(135deg, #8D649C 0%, #886097 48%, #764F85 100%);
+  --g-accent-hover: linear-gradient(135deg, #886097 0%, #7F578E 48%, #6A4479 100%);
+  --shadow-tint: 106, 68, 121; --shadow-deep: 84, 46, 97;
+  --sky-1: #B4D8E7; --sky-2: #F1B1C2;
+  --sc-1: #A1C4D3; --sc-2: #C2DFEB; --sc-3: #FED0DB; --sc-glow: #FFACC3; --sc-r1: #C1A6CB; --sc-r2: #9B76A9; --sc-r3: #60426B;
+  --a-slate-50: #F7F5FE; --a-slate-100: #EBE8F5; --a-slate-200: #D4C9D9; --a-slate-600: #6B5B73; --a-slate-700: #574560;
+}
+
+:root[data-palette='violet'] {
+  --slate: #5843B3; --slate-rgb: 88, 67, 179;
+  --hydrangea: #ABAAE5; --hydrangea-rgb: 171, 170, 229;
+  --powder: #E1CCEE; --powder-rgb: 225, 204, 238;
+  --petal: #EDE7F7; --petal-rgb: 237, 231, 247;
+  --slate-600: #4A32A1; --slate-700: #3F2392; --slate-800: #2A1A62;
+  --ink: #24213F; --ink-rgb: 36, 33, 63; --ink-2: #4A4967; --ink-3: #5F5F7A; --pill: #161526; --unread: #A22A5E;
+  --paper: #FCFBFE; --paper-rgb: 252, 251, 254; --mist: #F8F5FE; --reading: #F9F7FD;
+  --msg-out: #E1E0F9; --msg-out-line: #D1D0F1; --msg-in-line: #E2E2EC;
+  --border: #E3E3ED; --border-strong: #CCCCDD; --field-border: #8A89A7;
+  --b1-rgb: 115, 117, 204; --b2-rgb: 171, 170, 229; --b3-rgb: 225, 204, 238; --b4-rgb: 237, 231, 247; --b5-rgb: 228, 155, 230;
+  --g-ambient-base: linear-gradient(218deg, #ABAAE5 0%, #E1CCEE 30%, #E9C9F0 56%, #F8F5FE 100%);
+  --g-pale-base: linear-gradient(205deg, #EAD4F2 0%, #EDE7F7 46%, #F8F5FE 100%);
+  --g-head: linear-gradient(100deg, #F8F5FE 0%, #EDE7F7 52%, #E8C2EE 100%);
+  --g-surface-flat: #E8DBF3; --g-surface: linear-gradient(100deg, #E3D1EF 0%, #E9DDF3 58%, #EBD9F3 100%);
+  --g-accent: linear-gradient(135deg, #5C48B8 0%, #5843B3 48%, #49309F 100%);
+  --g-accent-hover: linear-gradient(135deg, #5843B3 0%, #503AA9 48%, #3F2392 100%);
+  --shadow-tint: 63, 35, 146; --shadow-deep: 42, 26, 98;
+  --sky-1: #B9B7F2; --sky-2: #FFD2E8;
+  --sc-1: #BAB9E3; --sc-2: #D6D6F0; --sc-3: #FFCEE6; --sc-glow: #F0ACF1; --sc-r1: #AEACD6; --sc-r2: #827EB7; --sc-r3: #4D4977;
+  --a-slate-50: #F8F5FE; --a-slate-100: #EDE7F7; --a-slate-200: #CCCCDD; --a-slate-600: #5F5F7A; --a-slate-700: #4A4967;
+}
+
+:root[data-palette='lagoon'] {
+  --slate: #1C7A88; --slate-rgb: 28, 122, 136;
+  --hydrangea: #71C0CA; --hydrangea-rgb: 113, 192, 202;
+  --powder: #B0DFE6; --powder-rgb: 176, 223, 230;
+  --petal: #DAEFF1; --petal-rgb: 218, 239, 241;
+  --slate-600: #006A77; --slate-700: #015C67; --slate-800: #01444D;
+  --ink: #002C33; --ink-rgb: 0, 44, 51; --ink-2: #2B545C; --ink-3: #45686F; --pill: #001B20; --unread: #A42D61;
+  --paper: #F9FDFD; --paper-rgb: 249, 253, 253; --mist: #EEF9FA; --reading: #F2FAFB;
+  --msg-out: #CAEAEF; --msg-out-line: #B2DCE4; --msg-in-line: #D9E6E8;
+  --border: #DAE7E9; --border-strong: #BDD2D6; --field-border: #6B939A;
+  --b1-rgb: 21, 145, 157; --b2-rgb: 113, 192, 202; --b3-rgb: 176, 223, 230; --b4-rgb: 218, 239, 241; --b5-rgb: 207, 237, 236;
+  --g-ambient-base: linear-gradient(218deg, #71C0CA 0%, #B0DFE6 30%, #D5EEEF 56%, #EEF9FA 100%);
+  --g-pale-base: linear-gradient(205deg, #D7EEF0 0%, #DAEFF1 46%, #EEF9FA 100%);
+  --g-head: linear-gradient(100deg, #EEF9FA 0%, #DAEFF1 52%, #D4EEEE 100%);
+  --g-surface-flat: #C8E8EC; --g-surface: linear-gradient(100deg, #B8E2E8 0%, #CCE9ED 58%, #D8EFF0 100%);
+  --g-accent: linear-gradient(135deg, #237E8D 0%, #1C7A88 48%, #056875 100%);
+  --g-accent-hover: linear-gradient(135deg, #1C7A88 0%, #0B717F 48%, #015C67 100%);
+  --shadow-tint: 1, 92, 103; --shadow-deep: 1, 68, 77;
+  --sky-1: #7BCAD4; --sky-2: #F3EBE2;
+  --sc-1: #90C9D1; --sc-2: #BFE0E4; --sc-3: #E9DCCD; --sc-glow: #F3C9A8; --sc-r1: #84BCC6; --sc-r2: #3D94A2; --sc-r3: #045A66;
+  --a-slate-50: #EEF9FA; --a-slate-100: #DAEFF1; --a-slate-200: #BDD2D6; --a-slate-600: #45686F; --a-slate-700: #2B545C;
+}
+
+:root[data-palette='lavender'] {
+  --slate: #6765BA; --slate-rgb: 103, 101, 186;
+  --hydrangea: #ABAAE6; --hydrangea-rgb: 171, 170, 230;
+  --powder: #C9D4F2; --powder-rgb: 201, 212, 242;
+  --petal: #EAE9F7; --petal-rgb: 234, 233, 247;
+  --slate-600: #5855A8; --slate-700: #4C489A; --slate-800: #38337C;
+  --ink: #222240; --ink-rgb: 34, 34, 64; --ink-2: #494A67; --ink-3: #5D5F79; --pill: #151527; --unread: #A32B5F;
+  --paper: #FCFBFE; --paper-rgb: 252, 251, 254; --mist: #F6F6FF; --reading: #F8F7FE;
+  --msg-out: #DFE1FA; --msg-out-line: #CED1F1; --msg-in-line: #E1E2EC;
+  --border: #E2E3ED; --border-strong: #CBCCDE; --field-border: #888AA9;
+  --b1-rgb: 122, 118, 189; --b2-rgb: 171, 170, 230; --b3-rgb: 201, 212, 242; --b4-rgb: 234, 233, 247; --b5-rgb: 239, 202, 219;
+  --g-ambient-base: linear-gradient(218deg, #ABAAE6 0%, #C9D4F2 30%, #ECDCEB 56%, #F6F6FF 100%);
+  --g-pale-base: linear-gradient(205deg, #ECE0EF 0%, #EAE9F7 46%, #F6F6FF 100%);
+  --g-head: linear-gradient(100deg, #F6F6FF 0%, #EAE9F7 52%, #EDD9E8 100%);
+  --g-surface-flat: #DBE0F7; --g-surface: linear-gradient(100deg, #CDD9F7 0%, #DEE2F7 58%, #EBE3F1 100%);
+  --g-accent: linear-gradient(135deg, #6B69BF 0%, #6765BA 48%, #5753A6 100%);
+  --g-accent-hover: linear-gradient(135deg, #6765BA 0%, #5F5CB0 48%, #4C489A 100%);
+  --shadow-tint: 76, 72, 154; --shadow-deep: 56, 51, 124;
+  --sky-1: #C9D4F2; --sky-2: #EFCADB;
+  --sc-1: #B2BDDA; --sc-2: #D0D9F1; --sc-3: #FCCFE4; --sc-glow: #F4B0D1; --sc-r1: #ABADD7; --sc-r2: #7E80B8; --sc-r3: #4A4A78;
+  --a-slate-50: #F6F6FF; --a-slate-100: #EAE9F7; --a-slate-200: #CBCCDE; --a-slate-600: #5D5F79; --a-slate-700: #494A67;
+}
+
+/* Somebody who asks for more contrast gets flat surfaces in every palette. */
+@media (prefers-contrast: more) {
+  :root[data-palette] {
+    --g-head: none; --g-surface: none;
+    --ink-2: #2C374E; --ink-3: #3A465F;
+    --border: #A9B6CC; --border-strong: #74829D; --field-border: #55627E;
+  }
+}

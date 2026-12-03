@@ -62,10 +62,10 @@ function db_fail(Throwable $e, bool $connection = true): never {
     echo '<!doctype html><meta charset="utf-8"><title>Database error</title>'
        . '<div style="font:16px/1.6 system-ui,sans-serif;max-width:640px;margin:12vh auto;padding:2rem;'
        . 'border-radius:14px;box-shadow:0 8px 32px rgba(0,0,0,.12)">'
-       . '<h1 style="color:#FF4444;font-size:1.3rem;margin:0 0 .75rem">Database unavailable</h1>'
-       . '<p style="margin:0 0 1rem;color:#54656F">' . e($message) . '</p>'
-       . ($detail ? '<pre style="background:#F0F2F5;padding:.85rem;border-radius:8px;white-space:pre-wrap;'
-                  . 'font-size:.85rem;color:#c0392b">' . e($detail) . '</pre>' : '')
+       . '<h1 style="color:#B5302A;font-size:1.3rem;margin:0 0 .75rem">Database unavailable</h1>'
+       . '<p style="margin:0 0 1rem;color:#43506B">' . e($message) . '</p>'
+       . ($detail ? '<pre style="background:#E5EAF3;padding:.85rem;border-radius:8px;white-space:pre-wrap;'
+                  . 'font-size:.85rem;color:#8E221D">' . e($detail) . '</pre>' : '')
        . '</div>';
     exit;
 }

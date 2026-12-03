@@ -1,0 +1,119 @@
+/* ══════════════════════════════════════════════════════════════
+   UnivoChat – Illustrated landscapes (assets/js/scene.js)
+   A scene is a stack of layers the size of its card. Only transforms and
+   opacity ever move, and nothing moves for somebody who asked for that.
+   ══════════════════════════════════════════════════════════════ */
+.scene {
+  position: absolute; inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  contain: strict;
+  pointer-events: none;
+
+  --k1: var(--sc-1); --k2: var(--sc-2); --k3: var(--sc-3);
+  --r1: var(--sc-r1); --r2: var(--sc-r2); --r3: var(--sc-r3);
+  --glow: var(--sc-glow);
+  --orb-1: #FFFFFF; --orb-2: #DCE3EA;
+  --cloud-1: #FFFFFF; --cloud-2: #E6ECF2;
+  --pine: #4F7F7A;
+  --mist-1: #FFFFFF;
+}
+.scene > svg, .scene > div, .sc-grain { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scene > svg { overflow: visible; }
+
+/* ── Skies ──────────────────────────────────────────────────── */
+.scene-clear  { --k1: #A9CFE6; --k2: #D3E3E6; --k3: #FADFBD; --glow: #FFC98A; --orb-1: #FFF3D2; --orb-2: #FFD79A; }
+.scene-hot    { --k1: #A8D3E2; --k2: #F5DDB0; --k3: #F7B983; --glow: #FF9F5A; --orb-1: #FFE9B0; --orb-2: #FFB765; }
+.scene-partly { --k1: #AACAE0; --k2: #CEDDE6; --k3: #F0DFCB; --glow: #FFD3A0; --orb-1: #FFF4DC; --orb-2: #F8DDB4; }
+.scene-cloudy { --k1: #AFBECC; --k2: #C8D2DB; --k3: #E2E5E6; --cloud-1: #F5F8FA; --cloud-2: #C9D3DC; }
+.scene-fog    { --k1: #BFCAD0; --k2: #D4DBDD; --k3: #E9E8E3; }
+.scene-rain   { --k1: #9BAEC0; --k2: #B4C2CE; --k3: #CDD6DC; --cloud-1: #DCE4EA; --cloud-2: #8FA2B4; }
+.scene-storm  { --mist-1: #A3AEC6; --k1: #3C4763; --k2: #57637F; --k3: #8B93A6; --cloud-1: #78849E; --cloud-2: #3F4A66; --r1: #66718A; --r2: #48546F; --r3: #2B354E; }
+.scene-snow, .scene-cold { --k1: #AFC8E2; --k2: #D0DFEE; --k3: #EEF3F9; --glow: #FFE6CC; --orb-1: #FFFFFF; --orb-2: #F7E9D8; --r1: #C3D3E6; --r2: #9FB6D2; --r3: #EAF1F8; --pine: #47746F; }
+.scene-wind   { --k1: #A6CCD2; --k2: #C9DEDA; --k3: #F0E6CF; --glow: #FFE0AC; --orb-1: #FFF7E0; --orb-2: #F5E2B8; --pine: #5E9282; }
+
+.scene.is-night { --k1: #16203C; --k2: #283860; --k3: #54659A; --r1: #43538A; --r2: #2E3C6B; --r3: #172244; --cloud-1: #8292BC; --cloud-2: #3B4A78; --glow: #7C8FC4; --pine: #23415A; --mist-1: #8C9BD0; }
+.scene-fog.is-night, .scene-cloudy.is-night { --k1: #232E4A; --k2: #37456A; --k3: #5E6C94; }
+.scene-rain.is-night { --k1: #1D2740; --k2: #314061; --k3: #55648A; }
+.scene-storm.is-night { --k1: #12192E; --k2: #232E4C; --k3: #46527A; }
+.scene-snow.is-night, .scene-cold.is-night { --k1: #1B2746; --k2: #33456F; --k3: #7587B4; --r1: #6E80AE; --r2: #4F6090; --r3: #B9C6E2; }
+
+/* ── Sun and moon ───────────────────────────────────────────── */
+/* Up from behind the mountains once, then a slow breath of light. */
+.sc-sun { animation: sunRise 2.6s cubic-bezier(.2, .7, .2, 1) backwards; }
+.sc-sun.is-big { transform: scale(1.12); transform-origin: 67% 45%; animation: none; }
+.scene-clear .sc-sun { animation-duration: 4.2s; }
+@keyframes sunRise { from { transform: translateY(46%); opacity: .4; } }
+.sc-rays { transform-origin: 67% 45%; animation: turn 60s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+.sc-lit { opacity: .9; }
+.is-night .sc-lit, .scene-cloudy .sc-lit, .scene-fog .sc-lit, .scene-rain .sc-lit, .scene-storm .sc-lit, .scene-snow .sc-lit { opacity: .12; }
+.sc-stars   { opacity: .85; animation: twinkle 5s ease-in-out infinite alternate; }
+.sc-stars-2 { animation-delay: -2.5s; animation-direction: alternate-reverse; }
+@keyframes twinkle { to { opacity: .3; } }
+
+/* ── Clouds and fog ─────────────────────────────────────────── */
+.sc-cloud { animation: drift 34s ease-in-out infinite alternate; }
+.sc-cloud-1 { animation-duration: 46s; animation-direction: alternate-reverse; }
+.sc-cloud-2 { animation-duration: 58s; }
+.scene-wind .sc-cloud { animation-duration: 9s; }
+@keyframes drift { from { transform: translateX(-5%); } to { transform: translateX(7%); } }
+.sc-fog { background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, .72) 30%, rgba(255, 255, 255, .5) 62%, rgba(255, 255, 255, 0) 100%); filter: blur(10px); animation: drift 22s ease-in-out infinite alternate; }
+.scene > .sc-fog { inset: auto -20%; width: 140%; height: 18%; }
+.scene > .sc-fog-1 { top: 44%; }
+.scene > .sc-fog-2 { top: 60%; animation-duration: 30s; animation-direction: alternate-reverse; }
+.scene > .sc-fog-3 { top: 78%; animation-duration: 26s; }
+.is-night .sc-fog { opacity: .3; }
+
+/* ── Rain and snow ──────────────────────────────────────────── */
+.scene > .sc-fall { inset: -20%; width: 140%; height: 140%; overflow: hidden; }
+.sc-fall-in { position: absolute; left: 0; top: -100%; width: 100%; height: 200%; animation: fall linear infinite; }
+@keyframes fall { to { transform: translateY(50%); } }
+.sc-rain { transform: rotate(11deg); }
+.sc-rain .sc-fall-in { fill: none; stroke: #fff; stroke-opacity: .62; stroke-width: 1.5; stroke-linecap: round; animation-duration: .85s; }
+.sc-rain-far .sc-fall-in { stroke-opacity: .38; stroke-width: 1.1; animation-duration: 1.2s; }
+.sc-snow .sc-fall-in { fill: #fff; fill-opacity: .95; animation-duration: 8s; }
+.sc-snow-mid .sc-fall-in { fill-opacity: .85; animation-duration: 11s; }
+.sc-snow-far .sc-fall-in { fill-opacity: .7; animation-duration: 16s; }
+.sc-snow { animation: sway 6s ease-in-out infinite alternate; }
+.sc-snow-mid { animation-duration: 8s; animation-direction: alternate-reverse; }
+@keyframes sway { from { transform: translateX(-2.5%); } to { transform: translateX(2.5%); } }
+
+/* One soft flash every eight seconds: far below anything that could flicker. */
+.sc-flash { background: #fff; opacity: 0; animation: flash 8s linear infinite; }
+.sc-bolt { opacity: 0; animation: bolt 8s linear infinite; }
+@keyframes flash { 0%, 91%, 100% { opacity: 0; } 93% { opacity: .22; } }
+@keyframes bolt { 0%, 91%, 100% { opacity: 0; } 92%, 95% { opacity: 1; } }
+
+/* ── Wind and heat ──────────────────────────────────────────── */
+/* Skewed from the ground up, so the tops move and the trunks stay put. */
+.sc-trees { transform-origin: 50% 88%; animation: bend 2.4s ease-in-out infinite alternate; }
+.sc-trees-2 { animation-duration: 2s; animation-delay: -.8s; }
+@keyframes bend { from { transform: skewX(-1deg); } to { transform: skewX(-7deg); } }
+.sc-gusts { fill: none; stroke: #fff; stroke-opacity: .85; stroke-width: 2.6; stroke-linecap: round; }
+.sc-gust { stroke-dasharray: 46 100; stroke-dashoffset: 46; animation: gust 4.2s ease-in-out infinite; }
+.sc-gust-2 { animation-delay: -1.5s; }
+.sc-gust-3 { animation-delay: -2.9s; animation-duration: 3.6s; }
+@keyframes gust { from { stroke-dashoffset: 46; } to { stroke-dashoffset: -100; } }
+.scene > .sc-leaf { inset: auto auto auto 34%; width: 72%; height: 12px; top: 50%; animation: blow 5s linear infinite; }
+.sc-leaf svg { display: block; width: 16px; height: 10px; fill: #D98B4A; animation: tumble 1.6s ease-in-out infinite alternate; }
+.scene > .sc-leaf-2 { top: 64%; animation-duration: 6.4s; animation-delay: -2.2s; }
+.scene > .sc-leaf-3 { top: 36%; animation-duration: 5.6s; animation-delay: -3.8s; }
+.scene > .sc-leaf-4 { top: 76%; animation-duration: 7s; animation-delay: -5s; }
+.sc-leaf-2 svg { fill: #6FA07A; } .sc-leaf-3 svg { fill: #C9A24B; width: 12px; }
+@keyframes blow { 0% { opacity: 0; } 12%, 90% { opacity: 1; } 100% { transform: translateX(100%); opacity: 0; } }
+@keyframes tumble { from { transform: translateY(-7px) rotate(-30deg); } to { transform: translateY(9px) rotate(50deg); } }
+.sc-heat { animation: rise 3.4s ease-in-out infinite alternate; }
+@keyframes rise { from { transform: translateY(4%); opacity: .15; } to { transform: translateY(-5%); opacity: .9; } }
+
+/* The fine grain of a printed illustration, over everything and quite still. */
+.sc-grain {
+  opacity: .16;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .22 0 0 0 0 .3 0 0 0 .9 -.12'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene *, .scene { animation: none !important; }
+  .sc-gust { stroke-dasharray: none; stroke-dashoffset: 0; stroke-opacity: .5; }
+  .scene > .sc-leaf-1 { left: 56%; } .scene > .sc-leaf-2 { left: 72%; } .scene > .sc-leaf-3 { left: 62%; } .scene > .sc-leaf-4 { left: 48%; }
+}

@@ -2,6 +2,8 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/includes/gamify.php';
+require_once __DIR__ . '/includes/attendance.php';
+require_once __DIR__ . '/includes/palettes.php';
 require_approved();
 
 $me = current_user();
@@ -53,20 +55,22 @@ $badges = $game['badges'] ?? [];
 $earned = count(array_filter($badges, static fn(array $b): bool => $b['earned']));
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"<?= palette_attr() ?>>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#2450DC">
+<meta name="theme-color" content="<?= palette_page_colour() ?>">
 <title>My Profile – UnivoChat</title>
+<link rel="stylesheet" href="<?= asset_url('assets/css/theme.css') ?>">
+<link rel="stylesheet" href="<?= asset_url('assets/css/palettes.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/css/style.css') ?>">
-<link rel="icon" href="<?= base_url('assets/icons/icon.svg') ?>">
+<link rel="icon" type="image/png" href="<?= asset_url('assets/icons/logo-64.png') ?>">
 </head>
 <body class="admin-body">
 
 <nav class="admin-nav">
   <div class="admin-nav-brand">
-    <img src="<?= base_url('assets/icons/icon.svg') ?>" alt="" width="28">
+    <img src="<?= asset_url('assets/icons/logo-192.png') ?>" alt="" width="40" height="40">
     <span>My Profile</span>
   </div>
   <div class="admin-nav-links">
@@ -122,7 +126,7 @@ $earned = count(array_filter($badges, static fn(array $b): bool => $b['earned'])
 
   <?php if ($game): ?>
   <!-- ── Progress ─────────────────────────────────────────────── -->
-  <div class="admin-card profile-card progress-card">
+  <div class="admin-card profile-card progress-card profile-wide">
     <div class="progress-head">
       <div class="progress-level">
         <span class="progress-level-num"><?= (int)$stats['level'] ?></span>
@@ -173,7 +177,7 @@ $earned = count(array_filter($badges, static fn(array $b): bool => $b['earned'])
   </div>
 
   <!-- ── Badges ───────────────────────────────────────────────── -->
-  <div class="admin-card profile-card">
+  <div class="admin-card profile-card profile-wide">
     <h3 class="profile-section-title">
       Badges <span class="badge-count"><?= $earned ?> of <?= count($badges) ?></span>
     </h3>
@@ -192,6 +196,16 @@ $earned = count(array_filter($badges, static fn(array $b): bool => $b['earned'])
       </div>
       <?php endforeach; ?>
     </div>
+  </div>
+  <?php endif; ?>
+
+  <div class="profile-stack">
+  <?php if (palette_current() !== null): ?>
+  <!-- ── Colors ───────────────────────────────────────────────── -->
+  <div class="admin-card profile-card">
+    <h3 class="profile-section-title">Colors</h3>
+    <p class="form-hint">Pick the palette you like. Only you see this change.</p>
+    <?= palette_picker() ?>
   </div>
   <?php endif; ?>
 
@@ -258,6 +272,7 @@ $earned = count(array_filter($badges, static fn(array $b): bool => $b['earned'])
       <button type="submit" class="btn btn-primary">Change password</button>
     </form>
   </div>
+  </div>
 
 </div>
 
@@ -265,7 +280,6 @@ $earned = count(array_filter($badges, static fn(array $b): bool => $b['earned'])
 function togglePwd(id, btn) {
   const inp = document.getElementById(id);
   inp.type = inp.type === 'password' ? 'text' : 'password';
-  btn.style.opacity = inp.type === 'text' ? '1' : '0.5';
   btn.setAttribute('aria-pressed', inp.type === 'text' ? 'true' : 'false');
 }
 
@@ -281,5 +295,10 @@ avatarInput.addEventListener('change', () => {
   img.addEventListener('load', () => URL.revokeObjectURL(url), { once: true });
 });
 </script>
+<?= att_reminder_link() ?>
+<script src="<?= asset_url('assets/js/lib/lenis.min.js') ?>"></script>
+<script src="<?= asset_url('assets/js/motion.js') ?>"></script>
+<script src="<?= asset_url('assets/js/palette.js') ?>"></script>
+
 </body>
 </html>

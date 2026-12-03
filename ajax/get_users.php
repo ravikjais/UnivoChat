@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/api.php';
 require_once __DIR__ . '/../includes/calls.php';
+require_once __DIR__ . '/../includes/attendance.php';
 require_approved();
 
 $uid = current_uid();
@@ -87,4 +88,6 @@ json_response([
     // A call ringing for me. This poll runs whether or not a chat is open,
     // so it is what rings a page with nothing selected.
     'incoming_call' => incoming_call_for($uid),
+    // Is the attendance module mine to open, and is today still unmarked?
+    'attendance' => att_state($uid),
 ]);

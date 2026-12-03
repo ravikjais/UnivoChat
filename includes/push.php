@@ -535,6 +535,7 @@ function push_origin(string $endpoint): string {
  * @param string $preview One line of what was said ("📷 Image", "Hi there").
  */
 function notify_new_message(int $uid, ?int $receiver_id, ?int $group_id, string $preview): void {
+    $preview = uni_plain($preview);   // a lock screen cannot draw the faces
     $me     = get_user($uid);
     $name   = $me['full_name'] ?: ($me['username'] ?? 'UnivoChat');
     $avatar = avatar_url($me['avatar'] ?? null, $name);

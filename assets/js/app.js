@@ -18,7 +18,8 @@ const State = {
   chatGroupId: null, // ID of the group we are currently chatting in
   chatUser: null, // Full target object (a user, or a group)
   groups: [], // Groups I am in, as the sidebar last saw them
-  contacts: [], // Latest contact list, for the member pickers
+  contacts: [], // Latest contact list, narrowed while something is searched for
+  everyone: [], // The whole list, for the member pickers
   groupInfo: null, // Group currently open in the info modal
   sheetMsgId: 0, // Message the touch action sheet is open for
   sheetOpenedAt: 0, // when it opened, so the tap that opened it cannot close it
@@ -91,7 +92,7 @@ const State = {
 
   // Media picker (GIFs / stickers / memes). One search box and one grid serve
   // all three tabs, so there is one set of these rather than three.
-  mediaKind: "gif",
+  mediaKind: "emoji",
   mediaQuery: "", // '' with view 'trending' is the landing view
   mediaView: "trending", // 'trending' | 'search' | 'recent'
   mediaPage: 1, // next page to ask KLIPY for
@@ -112,6 +113,14 @@ const State = {
   filesBusy: false,
   filesCapped: false, // the conversation has more files than one panel shows
   filesStale: false, // an attachment arrived while the panel was open
+
+  // Shared Links table
+  linksItems: null, // every link, as the server last sent it; null = not yet
+  linksSignature: "", // what is on screen, so an unchanged poll redraws nothing
+  linksSort: { by: "date", desc: true },
+  linksError: "",
+  linksBusy: false,
+  linksTimer: null,
 
   // Forward dialog
   forwardMsgId: 0, // the message being forwarded
@@ -182,6 +191,7 @@ const el = {
   typingAvatar: $("typingAvatar"),
   typingWho: $("typingWho"),
   timeWidget: $("timeWidget"),
+  railUnread: $("railUnread"),
   installBtn: $("installBtn"),
   notifBtn: $("notifBtn"),
   notifSlash: $("notifSlash"),
@@ -189,6 +199,8 @@ const el = {
   // picker out of the page rather than shipping a button that cannot work.
   mediaBtn: $("mediaBtn"),
   mediaPicker: $("mediaPicker"),
+  emojiBtn: $("emojiBtn"),
+  mpFoot: $("mpFoot"),
   mpSearch: $("mpSearch"),
   mpSearchClear: $("mpSearchClear"),
   mpClose: $("mpClose"),
@@ -204,6 +216,15 @@ const el = {
   filesTabs: $("filesTabs"),
   filesBody: $("filesBody"),
   filesTitle: $("filesTitle"),
+
+  // Shared Links
+  linksBtn: $("linksBtn"),
+  linksModal: $("linksModal"),
+  linksSearch: $("linksSearch"),
+  linksSearchClear: $("linksSearchClear"),
+  linksCount: $("linksCount"),
+  linksScroll: $("linksScroll"),
+  linksRows: $("linksRows"),
 
   // Forwarding
   forwardModal: $("forwardModal"),
@@ -416,10 +437,12 @@ async function api(url, opts = {}) {
         );
       }
     }
-    throw new Error(
+    const failure = new Error(
       (data && (data.error || data.message)) ||
         "Request failed (" + res.status + ")",
     );
+    failure.data = data; // for a caller that needs more than the sentence
+    throw failure;
   }
   if (data === null) throw new Error("Unexpected server response.");
 
@@ -571,10 +594,13 @@ function escAttr(str) {
 }
 
 function linkify(text) {
-  return escHtml(text).replace(
-    /((https?:\/\/|www\.)[^\s<]+)/g,
-    (m) =>
-      `<a href="${m.startsWith("http") ? m : "https://" + m}" target="_blank" rel="noopener noreferrer">${m}</a>`,
+  // A face ends an address, so one never lands inside the href.
+  return Faces.paint(
+    escHtml(text).replace(
+      /((https?:\/\/|www\.)[^\s<\uEA00-\uEAFF]+)/g,
+      (m) =>
+        `<a href="${m.startsWith("http") ? m : "https://" + m}" target="_blank" rel="noopener noreferrer">${m}</a>`,
+    ),
   );
 }
 
@@ -1021,6 +1047,11 @@ function clipboardFiles(data) {
 
 function updateTitle(unread) {
   State.unreadCount = Math.max(0, unread | 0);
+  if (el.railUnread) {
+    el.railUnread.hidden = !State.unreadCount;
+    el.railUnread.textContent = State.unreadCount > 99 ? "99+" : State.unreadCount;
+    el.railUnread.setAttribute("aria-label", `${State.unreadCount} unread`);
+  }
   document.title =
     State.unreadCount > 0 ? `(${State.unreadCount}) UnivoChat` : "UnivoChat";
 }
@@ -1073,6 +1104,7 @@ function loadContacts(q = "") {
     ? `ajax/get_users.php?q=${encodeURIComponent(q)}`
     : "ajax/get_users.php";
   State.contactsBusy = true;
+  const asked = Date.now();
   return apiGet(url)
     .finally(() => {
       State.contactsBusy = false;
@@ -1082,11 +1114,18 @@ function loadContacts(q = "") {
       if (typeof data.unread === "number") updateTitle(data.unread);
       if (data.incoming_call && typeof Call !== "undefined") Call.onIncoming(data.incoming_call);
 
+      if (data.attendance && typeof Attendance !== "undefined") {
+        Attendance.sync(data.attendance, asked);
+      }
+
       State.contacts = data.users;
+      if (!q) State.everyone = data.users;
       State.groups = Array.isArray(data.groups) ? data.groups : [];
 
       notifyFromContacts(data.users, !!q);
       renderContacts(data.users, State.groups, q);
+      // Only the whole list says who is unread; a search is part of it.
+      if (!q && typeof Home !== "undefined") Home.sync(data.users, State.groups);
     })
     .catch(() => {});
 }
@@ -1115,10 +1154,17 @@ function renderContacts(users, groups = [], q = "") {
   const hits = searching && State.searchQuery === q.trim() ? State.searchHits : [];
   const searchingMessages = searching && q.trim().length >= SEARCH_MIN_CHARS;
 
+  const paint = (html) => {
+    paintRows(el.contactsList, html);
+    if (typeof Home !== "undefined") Home.results(searching ? html : "");
+  };
+
   if (!rows.length && !hits.length && !State.searchBusy) {
-    el.contactsList.innerHTML = searching
-      ? `<div class="empty-state">Nothing matched “${escHtml(q.trim())}”.</div>`
-      : '<div class="empty-state">No conversations found.</div>';
+    paint(
+      searching
+        ? `<div class="empty-state">Nothing matched “${escHtml(q.trim())}”.</div>`
+        : '<div class="empty-state">No conversations found.</div>',
+    );
     return;
   }
 
@@ -1128,7 +1174,7 @@ function renderContacts(users, groups = [], q = "") {
 
   // Unsearched, the list is what it always was: no headings, no sections.
   if (!searching) {
-    el.contactsList.innerHTML = people;
+    paint(people);
     return;
   }
 
@@ -1154,7 +1200,32 @@ function renderContacts(users, groups = [], q = "") {
     }
   }
 
-  el.contactsList.innerHTML = html;
+  paint(html);
+}
+
+/**
+ * Redraw a list of conversations only when it changed, and put the keyboard
+ * back on the row it was on. The poll runs every few seconds; without this it
+ * would take the focus out from under somebody walking the list.
+ */
+const painted = new WeakMap();
+function paintRows(box, html) {
+  if (painted.get(box) === html) return;
+  painted.set(box, html);
+
+  const on = box.contains(document.activeElement)
+    ? document.activeElement.closest("[data-uid], [data-gid], [data-hit-msg]")
+    : null;
+  const at = on && ["hitMsg", "gid", "uid"].find((k) => on.dataset[k]);
+  const same = at && `[data-${at === "hitMsg" ? "hit-msg" : at}="${on.dataset[at]}"]`;
+
+  box.innerHTML = html;
+  if (same) box.querySelector(same)?.focus({ preventScroll: true });
+}
+
+/** The server sends the first 60 characters of a message (message_preview()). */
+function wholeOrCut(text) {
+  return [...text].length >= 60 ? text.trimEnd() + "…" : text;
 }
 
 function contactRow(u) {
@@ -1171,9 +1242,9 @@ function contactRow(u) {
         <div class="contact-last">${
           u.last_message
             ? contactTick(u) +
-              (u.is_mine ? '<span style="opacity:.7">You: </span>' : "") +
-              escHtml(u.last_message)
-            : '<em style="opacity:.6">No messages yet</em>'
+              (u.is_mine ? "You: " : "") +
+              Faces.paint(escHtml(wholeOrCut(u.last_message)))
+            : "<em>No messages yet</em>"
         }</div>
       </div>
       <div class="contact-meta">
@@ -1233,8 +1304,8 @@ function groupRow(g) {
         </div>
         <div class="contact-last">${
           g.last_message
-            ? contactTick(g) + escHtml(g.last_message)
-            : '<em style="opacity:.6">No messages yet</em>'
+            ? contactTick(g) + Faces.paint(escHtml(wholeOrCut(g.last_message)))
+            : "<em>No messages yet</em>"
         }</div>
       </div>
       <div class="contact-meta">
@@ -1251,14 +1322,14 @@ function groupRow(g) {
 // so the colour and the initials are decided in exactly one place — these
 // helpers are what draws it when no payload is at hand.
 const GROUP_COLORS = [
-  "#2F5BE8",
-  "#25D366",
-  "#FFA726",
-  "#29B6F6",
-  "#EC407A",
-  "#26A69A",
-  "#7E57C2",
-  "#EF5350",
+  "#506AA0",
+  "#2E7567",
+  "#8F5A1E",
+  "#2B6F95",
+  "#A8487A",
+  "#5E6B34",
+  "#7458A8",
+  "#AB4C3B",
 ];
 
 function groupInitials(name) {
@@ -1460,6 +1531,15 @@ function placeholder(text) {
   );
 }
 
+/** A conversation nobody has written in yet. */
+function emptyChat() {
+  const text = isGroupChat() ? "No messages in this group yet." : "Say hello! 👋";
+  return (
+    `<div class="empty-chat is-new"><img src="${escAttr(UNI.mascot)}" width="400" height="560" alt="">` +
+    `<span>${escHtml(text)}</span></div>`
+  );
+}
+
 function closeChat() {
   stopPolling();
   // The action sheet refers to a message in the conversation being left, so it
@@ -1542,11 +1622,7 @@ function fetchMessages(force = false) {
       if (initial) {
         el.messagesContainer.innerHTML = data.messages.length
           ? ""
-          : placeholder(
-              isGroupChat()
-                ? "No messages in this group yet."
-                : "Say hello! 👋",
-            );
+          : emptyChat();
       }
 
       // The first page of a search-opened conversation must not land at the
@@ -1988,7 +2064,8 @@ function updateDateFloat() {
   const nodes = el.messagesContainer.querySelectorAll(".msg[data-date]");
   if (!nodes.length) return;
 
-  const top = el.messagesWrap.getBoundingClientRect().top + 4;
+  // Beside the sidebar the pane starts behind the header card.
+  const top = Math.max(el.messagesWrap.getBoundingClientRect().top, el.chatHeader.getBoundingClientRect().bottom) + 4;
 
   // The topmost bubble still on screen is the one the reader has in front of
   // them. Found by bisection rather than by walking the list: "is this bubble's
@@ -2101,7 +2178,7 @@ function replyQuote(m) {
     <button class="msg-quote" type="button" data-goto="${r.id}"
             title="Go to the message this replies to">
       <span class="msg-quote-who">${escHtml(r.who)}</span>
-      <span class="msg-quote-text">${escHtml(r.preview || "Message")}</span>
+      <span class="msg-quote-text">${Faces.paint(escHtml(r.preview || "Message"))}</span>
     </button>`;
 }
 
@@ -2278,7 +2355,7 @@ function buildBubble(m) {
 function messageBody(m) {
   return m.format === "html"
     ? `<div class="msg-rich">${m.message || ""}</div>`
-    : `<span class="msg-text">${linkify(m.message || "")}</span>`;
+    : `<span class="msg-text${Faces.alone(m.message) ? " uni-alone" : ""}">${linkify(m.message || "")}</span>`;
 }
 
 /**
@@ -2588,7 +2665,7 @@ function openMsgSheet(node) {
       "Message";
   el.msgSheetQuote.innerHTML =
     `<span class="msg-sheet-who">${escHtml(who)}</span>` +
-    `<span class="msg-sheet-preview">${escHtml(sheetPreview(node))}</span>`;
+    `<span class="msg-sheet-preview">${Faces.paint(escHtml(sheetPreview(node)))}</span>`;
 
   // Reactions first: it is the most common thing anybody wants, and putting it
   // at the top means it is also the closest to the thumb.
@@ -2598,11 +2675,11 @@ function openMsgSheet(node) {
     ),
   );
   el.msgSheetReactions.innerHTML = canReact
-    ? (UNI.reactions || [])
+    ? [...(UNI.reactions || []), ...Faces.list.map((f) => f.c)]
         .map(
           (emoji) =>
             `<button class="msg-sheet-emoji${mine.has(emoji) ? " mine" : ""}" data-sheet-react="${escAttr(emoji)}"
-                     aria-label="React ${escAttr(emoji)}"${mine.has(emoji) ? ' aria-pressed="true"' : ""}>${escHtml(emoji)}</button>`,
+                     aria-label="React ${escAttr(Faces.plain(emoji))}"${mine.has(emoji) ? ' aria-pressed="true"' : ""}>${Faces.paint(escHtml(emoji))}</button>`,
         )
         .join("")
     : "";
@@ -2693,8 +2770,11 @@ function copyMessage(msgId, btn) {
   const flat = node && node.querySelector(".msg-bubble .msg-text");
   if (!rich && !flat) return;
 
-  const text = rich ? richToText(rich) : flat.textContent || "";
-  const html = rich ? rich.innerHTML : escHtml(text).replace(/\n/g, "<br>");
+  // Elsewhere the faces cannot be drawn, so they leave as everyday emoji.
+  const copy = rich && rich.cloneNode(true);
+  if (copy) copy.querySelectorAll(".uni").forEach((n) => n.replaceWith(Faces.plain(n.textContent)));
+  const text = Faces.plain(rich ? richToText(rich) : flat.textContent || "");
+  const html = rich ? copy.innerHTML : escHtml(text).replace(/\n/g, "<br>");
 
   writeToClipboard(text, html)
     .then(() => flashCopied(btn))
@@ -2917,6 +2997,7 @@ function linkifyRich(root) {
     holder.innerHTML = linkify(text.nodeValue || "");
     text.replaceWith(...holder.childNodes);
   });
+  Faces.paintNode(root);
 }
 
 // ── Edits ─────────────────────────────────────────────────────
@@ -3063,7 +3144,7 @@ function startReply(msgId) {
   };
 
   el.replyBarWho.textContent = State.replyTo.who;
-  el.replyBarText.textContent = State.replyTo.preview;
+  el.replyBarText.innerHTML = Faces.paint(escHtml(State.replyTo.preview));
   el.replyBar.hidden = false;
 
   el.messageInput.focus({ preventScroll: true });
@@ -3172,7 +3253,7 @@ function renderReactions(node, list) {
       (r) => `
     <button class="reaction-chip ${r.mine ? "mine" : ""}" data-emoji="${escAttr(r.emoji)}"
             title="${escAttr(r.who || "")}">
-      <span class="reaction-emoji">${escHtml(r.emoji)}</span>
+      <span class="reaction-emoji">${Faces.paint(escHtml(r.emoji))}</span>
       <span class="reaction-count">${r.count}</span>
     </button>`,
     )
@@ -3207,12 +3288,11 @@ function openEmojiPicker(anchor, msgId) {
 
   const picker = document.createElement("div");
   picker.className = "emoji-picker";
-  picker.innerHTML = (UNI.reactions || [])
-    .map(
-      (emoji) =>
-        `<button class="emoji-option" data-pick="${escAttr(emoji)}">${escHtml(emoji)}</button>`,
-    )
-    .join("");
+  const option = (emoji, name = "") =>
+    `<button class="emoji-option" data-pick="${escAttr(emoji)}"${name ? ` title="${escAttr(name)}"` : ""}>${Faces.paint(escHtml(emoji))}</button>`;
+  picker.innerHTML =
+    (UNI.reactions || []).map((emoji) => option(emoji)).join("") +
+    Faces.list.map((f) => option(f.c, f.name)).join("");
 
   document.body.appendChild(picker);
 
@@ -3286,6 +3366,7 @@ function startEdit(msgId) {
   } else {
     box.textContent = body ? body.textContent : "";
   }
+  Faces.paintNode(box, true);
 
   placeCaretAtEnd(box);
   box.focus({ preventScroll: true });
@@ -3586,7 +3667,7 @@ async function sendMessage() {
     if (!uploaded && reply) {
       State.replyTo = reply;
       el.replyBarWho.textContent = reply.who;
-      el.replyBarText.textContent = reply.preview;
+      el.replyBarText.innerHTML = Faces.paint(escHtml(reply.preview));
       el.replyBar.hidden = false;
     }
 
@@ -3678,6 +3759,7 @@ const MEDIA_DEBOUNCE = 350;
  * three of them read as a sheet of stickers where two read as a gallery.
  */
 const MEDIA_KINDS = {
+  emoji: { one: "emoji", many: "emoji", hint: "Search emoji…", columns: 1 },
   gif: { one: "GIF", many: "GIFs", hint: "Search GIFs…", columns: 2 },
   sticker: {
     one: "sticker",
@@ -3700,9 +3782,26 @@ let mediaDebounce = null;
 
 const mediaKind = () => MEDIA_KINDS[State.mediaKind] || MEDIA_KINDS.gif;
 
-function toggleMediaPicker() {
+/** The emoji button and the GIF button open one picker, each on its own tab. */
+function toggleMediaPicker(emoji) {
   if (!el.mediaPicker) return;
-  el.mediaPicker.hidden ? openMediaPicker() : closeMediaPicker();
+  const here = (State.mediaKind === "emoji") === emoji;
+  if (!el.mediaPicker.hidden && here) return closeMediaPicker();
+  // A phone has the one button, so it comes back to the tab it was left on.
+  if (!here && !isMobile()) setMediaKind(emoji ? "emoji" : "gif");
+  if (el.mediaPicker.hidden) openMediaPicker();
+  else markMediaButtons();
+}
+
+/** Light the button the open tab belongs to. */
+function markMediaButtons() {
+  const open = !el.mediaPicker.hidden;
+  const emoji = State.mediaKind === "emoji";
+  [[el.emojiBtn, emoji], [el.mediaBtn, !emoji]].forEach(([btn, mine]) => {
+    if (!btn) return;
+    btn.classList.toggle("active", open && mine);
+    btn.setAttribute("aria-expanded", open && mine ? "true" : "false");
+  });
 }
 
 function openMediaPicker() {
@@ -3710,24 +3809,47 @@ function openMediaPicker() {
 
   closeEmojiPicker();
   el.mediaPicker.hidden = false;
-  el.mediaBtn.classList.add("active");
-  el.mediaBtn.setAttribute("aria-expanded", "true");
+  markMediaButtons();
 
-  // Trending GIFs are the landing view. A previous search is kept, so re-opening
-  // the picker does not throw away what somebody was in the middle of.
-  if (!State.mediaLoaded) loadMedia(true);
+  // A previous search is kept, so re-opening the picker does not throw away what
+  // somebody was in the middle of. Emoji are drawn afresh: what was used last
+  // is at the top.
+  if (State.mediaKind === "emoji" || !State.mediaLoaded) loadMedia(true);
   loadMediaCategories();
 
+  // On a phone the keyboard would cover what was just opened.
+  if (isMobile()) return;
   el.mpSearch.focus({ preventScroll: true });
   el.mpSearch.select();
+}
+
+/** Put one in the message at the caret, and leave the picker open for more. */
+let composerRange = null;
+function insertEmoji(char) {
+  const box = el.messageInput;
+  const on = document.activeElement;
+  const selection = window.getSelection();
+  if (!box.contains(selection.anchorNode)) {
+    box.focus({ preventScroll: true });
+    selection.removeAllRanges();
+    if (composerRange && box.contains(composerRange.startContainer)) selection.addRange(composerRange);
+    else placeCaretAtEnd(box);
+  }
+  if (Faces.has(char)) insertHtmlAtCaret(Faces.tag(char, true));
+  else insertTextAtCaret(char);
+  composerRange = selection.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
+  EmojiTab.remember(char);
+  sendTyping();
+  // The keyboard stays where it was; a phone's stays away.
+  if (on && on.closest && on.closest("#mediaPicker")) on.focus({ preventScroll: true });
+  else if (isMobile()) box.blur();
 }
 
 function closeMediaPicker() {
   if (!el.mediaPicker || el.mediaPicker.hidden) return;
 
   el.mediaPicker.hidden = true;
-  el.mediaBtn.classList.remove("active");
-  el.mediaBtn.setAttribute("aria-expanded", "false");
+  markMediaButtons();
 
   clearTimeout(mediaDebounce);
   abortMediaLoad();
@@ -3753,6 +3875,7 @@ function setMediaKind(kind) {
     tab.setAttribute("aria-selected", on ? "true" : "false");
   });
   el.mpSearch.placeholder = mediaKind().hint;
+  markMediaButtons();
 
   // "Recent" is per kind as well, so the view carries over; trending and search
   // simply re-run against the new library.
@@ -3793,6 +3916,16 @@ function setMediaView(view, query = "") {
 function loadMedia(reset) {
   if (!el.mpGrid) return;
   if (!reset && (State.mediaBusy || !State.mediaMore)) return;
+
+  // Emoji are on the page already.
+  if (State.mediaKind === "emoji") {
+    if (!reset) return;
+    abortMediaLoad();
+    State.mediaBusy = false;
+    el.mpGrid.innerHTML = EmojiTab.html(State.mediaQuery);
+    el.mpGrid.scrollTop = 0;
+    return;
+  }
 
   abortMediaLoad();
 
@@ -3855,7 +3988,7 @@ function loadMedia(reset) {
  */
 function loadMediaCategories() {
   const kind = State.mediaKind;
-  if (!el.mpChips || State.mediaCats[kind]) return;
+  if (!el.mpChips || kind === "emoji" || State.mediaCats[kind]) return;
 
   State.mediaCats[kind] = []; // claim it, so one failure is not retried on every open
 
@@ -3870,6 +4003,10 @@ function loadMediaCategories() {
 /** Trending and Recent first — they are views, not searches — then KLIPY's own. */
 function renderMediaChips() {
   if (!el.mpChips) return;
+  const emoji = State.mediaKind === "emoji";
+  el.mpChips.hidden = emoji;
+  if (el.mpFoot) el.mpFoot.hidden = emoji;
+  if (emoji) return;
 
   const active =
     State.mediaView === "search"
@@ -4078,11 +4215,27 @@ function moveMediaFocus(tile, key) {
 }
 
 function bindMediaPicker() {
-  if (!el.mediaPicker) return; // KLIPY not configured
+  if (!el.mediaPicker) return;
 
-  el.mediaBtn.addEventListener("click", (e) => {
+  el.emojiBtn.addEventListener("click", (e) => {
     e.stopPropagation();
-    toggleMediaPicker();
+    toggleMediaPicker(true);
+  });
+  if (el.mediaBtn) {
+    // Absent where KLIPY is not configured.
+    el.mediaBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleMediaPicker(false);
+    });
+  }
+  // Where the caret last was in the message, for whatever is picked next.
+  document.addEventListener("selectionchange", () => {
+    const s = window.getSelection();
+    if (s.rangeCount && el.messageInput.contains(s.anchorNode)) composerRange = s.getRangeAt(0).cloneRange();
+  });
+  // Picking with the mouse does not take the caret out of the message.
+  el.mpGrid.addEventListener("mousedown", (e) => {
+    if (e.target.closest(".em-tile")) e.preventDefault();
   });
   el.mpClose.addEventListener("click", closeMediaPicker);
 
@@ -4121,7 +4274,7 @@ function bindMediaPicker() {
     }
     // Straight from the search box into the results.
     if (e.key === "ArrowDown") {
-      const first = el.mpGrid.querySelector(".mp-tile");
+      const first = el.mpGrid.querySelector(".mp-tile, .em-tile");
       if (first) {
         e.preventDefault();
         first.focus();
@@ -4140,6 +4293,12 @@ function bindMediaPicker() {
       return;
     }
 
+    const em = e.target.closest(".em-tile");
+    if (em) {
+      insertEmoji(em.dataset.em);
+      return;
+    }
+
     const tile = e.target.closest(".mp-tile");
     if (tile) sendMedia(tile);
   });
@@ -4148,6 +4307,13 @@ function bindMediaPicker() {
     if (e.key === "Escape") {
       e.preventDefault();
       closeMediaPicker();
+      return;
+    }
+
+    const em = e.target.closest(".em-tile");
+    if (em && e.key.startsWith("Arrow")) {
+      e.preventDefault();
+      EmojiTab.move(em, e.key);
       return;
     }
 
@@ -4171,8 +4337,7 @@ function bindMediaPicker() {
   // Anything outside the panel closes it, the same way the emoji picker behaves.
   document.addEventListener("click", (e) => {
     if (el.mediaPicker.hidden) return;
-    if (e.target.closest("#mediaPicker") || e.target.closest("#mediaBtn"))
-      return;
+    if (e.target.closest("#mediaPicker, #mediaBtn, #emojiBtn")) return;
     closeMediaPicker();
   });
 
@@ -4476,6 +4641,194 @@ function bindFilesPanel() {
   );
 }
 
+// ── Shared Links ──────────────────────────────────────────────
+// One table of every link in every conversation the reader is in. The server
+// decides which links those are and sends all of them; searching and sorting
+// happen here, on the list already in hand.
+
+function openLinks() {
+  el.linksSearch.value = "";
+  State.linksSort = { by: "date", desc: true };
+  State.linksSignature = "";
+  openModal(el.linksModal);
+  el.linksScroll.scrollTop = 0;
+  // On a phone the keyboard would cover half the table nobody has seen yet.
+  if (!isMobile()) el.linksSearch.focus({ preventScroll: true });
+
+  // Whatever the last visit loaded is shown at once and refreshed behind it.
+  renderLinks();
+  loadLinks();
+  stopLinksRefresh();
+  State.linksTimer = setInterval(() => {
+    if (!document.hidden && !backingOff()) loadLinks();
+  }, UNI.linksMs);
+}
+
+function stopLinksRefresh() {
+  clearInterval(State.linksTimer);
+  State.linksTimer = null;
+}
+
+function loadLinks() {
+  if (State.linksBusy || State.signedOut) return;
+  State.linksBusy = true;
+
+  apiGet("ajax/links.php")
+    .then((d) => {
+      State.linksItems = Array.isArray(d.links) ? d.links : [];
+      State.linksError = "";
+    })
+    .catch((err) => {
+      if (err instanceof AuthError) return;
+      State.linksError = err.message || "Shared links could not be loaded.";
+    })
+    .finally(() => {
+      State.linksBusy = false;
+      if (!el.linksModal.hidden) renderLinks();
+    });
+}
+
+/** Every word typed has to appear somewhere in the row. */
+function linkMatches(item, words) {
+  let readable = item.url;
+  try {
+    readable = decodeURIComponent(item.url);
+  } catch (_) {
+    /* not valid escapes — the address as it stands is all there is */
+  }
+  const text = [item.url, readable, item.type, item.from, item.content || NO_LINK_CONTENT]
+    .join("\n")
+    .toLowerCase();
+  return words.every((word) => text.includes(word));
+}
+
+function compareLinks(a, b) {
+  const { by, desc } = State.linksSort;
+  // Ids rise with time, so they are the date; ties read newest first.
+  const order =
+    by === "date"
+      ? a.id - b.id
+      : a[by].localeCompare(b[by], undefined, { sensitivity: "base" });
+  return (desc ? -order : order) || b.id - a.id;
+}
+
+const NO_LINK_CONTENT = "No description provided";
+
+function renderLinks() {
+  const items = State.linksItems;
+  const query = el.linksSearch.value.trim().toLowerCase();
+  const { by, desc } = State.linksSort;
+
+  // The poll runs every few seconds; redrawing an unchanged table would drop
+  // the reader's text selection and the focus on whatever they were about to
+  // press.
+  const signature = JSON.stringify([items, query, by, desc, State.linksError]);
+  if (signature === State.linksSignature) return;
+  State.linksSignature = signature;
+
+  el.linksSearchClear.hidden = !query;
+  el.linksModal.querySelectorAll("th[data-sort]").forEach((th) => {
+    const on = th.dataset.sort === by;
+    th.setAttribute("aria-sort", !on ? "none" : desc ? "descending" : "ascending");
+  });
+
+  if (!items) {
+    el.linksCount.textContent = "";
+    el.linksRows.innerHTML = linksNote(State.linksError || "Loading…", !!State.linksError);
+    return;
+  }
+
+  const words = query.split(/\s+/).filter(Boolean);
+  const shown = items.filter((item) => linkMatches(item, words)).sort(compareLinks);
+  const total = `${items.length} link${items.length === 1 ? "" : "s"}`;
+
+  el.linksCount.textContent = State.linksError
+    ? "Could not refresh — showing the last list"
+    : words.length
+      ? `${shown.length} of ${total}`
+      : total;
+
+  el.linksRows.innerHTML = shown.length
+    ? shown.map(sharedLinkRow).join("")
+    : linksNote(
+        items.length
+          ? "No links match your search."
+          : "No links have been shared in your chats yet.",
+      );
+}
+
+function linksNote(text, retry = false) {
+  return `
+    <tr><td colspan="6" class="slinks-note">${escHtml(text)}
+      ${retry ? '<button type="button" class="btn btn-ghost btn-sm" data-links-retry>Try again</button>' : ""}
+    </td></tr>`;
+}
+
+function sharedLinkRow(item, index) {
+  const target = item.group_id
+    ? `data-gid="${item.group_id}"`
+    : `data-uid="${item.user_id}"`;
+
+  return `
+    <tr>
+      <td class="slinks-no">${index + 1}</td>
+      <td class="slinks-date" title="${escAttr(item.date + ", " + item.time)}">${escHtml(item.date)}</td>
+      <td class="slinks-url">
+        <a href="${escAttr(item.url)}" title="${escAttr(item.url)}"
+           target="_blank" rel="noopener noreferrer">${escHtml(item.url)}</a>
+      </td>
+      <td><span class="slinks-type ${item.type === "Figma" ? "is-figma" : ""}">${escHtml(item.type)}</span></td>
+      <td class="slinks-from">${escHtml(item.from)}</td>
+      <td class="slinks-content">
+        <div class="slinks-text ${item.content ? "" : "is-empty"}">${escHtml(item.content || NO_LINK_CONTENT)}</div>
+        <button type="button" class="slinks-goto" data-goto="${item.id}" ${target}
+                title="Show in ${escAttr(item.where)}">Go to message</button>
+      </td>
+    </tr>`;
+}
+
+function bindLinks() {
+  el.linksBtn.addEventListener("click", openLinks);
+  el.linksSearch.addEventListener("input", () => {
+    renderLinks();
+    el.linksScroll.scrollTop = 0;
+  });
+  el.linksSearchClear.addEventListener("click", () => {
+    el.linksSearch.value = "";
+    renderLinks();
+    el.linksSearch.focus();
+  });
+
+  el.linksModal.addEventListener("click", (e) => {
+    const th = e.target.closest("th[data-sort]");
+    if (th) {
+      const by = th.dataset.sort;
+      // Newest first is the useful way to start on dates; A to Z on names.
+      State.linksSort =
+        State.linksSort.by === by
+          ? { by, desc: !State.linksSort.desc }
+          : { by, desc: by === "date" };
+      renderLinks();
+      el.linksScroll.scrollTop = 0;
+      return;
+    }
+
+    if (e.target.closest("[data-links-retry]")) {
+      State.linksError = "";
+      renderLinks();
+      loadLinks();
+      return;
+    }
+
+    const go = e.target.closest("[data-goto]");
+    if (go) {
+      closeModal(el.linksModal);
+      if (go.dataset.gid) openGroup(go.dataset.gid, go.dataset.goto);
+      else openChat(go.dataset.uid, go.dataset.goto);
+    }
+  });
+}
+
 // ── Forwarding ────────────────────────────────────────────────
 // One message, into up to UNI.maxForward chats at once. Every attempt carries a
 // key minted when the dialog opened; a retry re-sends the same key, so a chat
@@ -4505,12 +4858,12 @@ function openForward(msgId) {
   el.forwardSearch.value = "";
   el.forwardPreview.innerHTML =
     `<span class="forward-preview-icon">${FORWARD_ICON}</span>` +
-    `<span class="forward-preview-text">${escHtml(replyPreviewOf(node))}</span>`;
+    `<span class="forward-preview-text">${Faces.paint(escHtml(replyPreviewOf(node)))}</span>`;
   showModalError(el.forwardError, "");
 
   // The sidebar's list is filtered while somebody is searching it, so the
   // dialog starts from what is there and swaps in the full list once fetched.
-  State.forwardList = forwardRows(State.contacts, State.groups);
+  State.forwardList = forwardRows(State.everyone, State.groups);
   renderForwardPicker();
   openModal(el.forwardModal);
   el.forwardSearch.focus({ preventScroll: true });
@@ -5202,6 +5555,7 @@ function startContactsRefresh() {
 
 function stopAllTimers() {
   stopPolling();
+  stopLinksRefresh();
   if (State.statusTimer) {
     clearInterval(State.statusTimer);
     State.statusTimer = null;
@@ -5554,7 +5908,7 @@ function announce(user, preview) {
   if (!document.hasFocus() && State.notifGranted) {
     try {
       const n = new Notification("UnivoChat – " + user.full_name, {
-        body,
+        body: Faces.plain(body),
         icon: user.avatar,
         tag: "msg-" + user.id,
       });
@@ -5586,7 +5940,7 @@ function announceGroup(group) {
   if (!document.hasFocus() && State.notifGranted) {
     try {
       const n = new Notification("UnivoChat – " + group.name, {
-        body,
+        body: Faces.plain(body),
         ...(photo ? { icon: photo } : {}),
         tag: "group-" + group.id,
       });
@@ -5607,6 +5961,7 @@ function announceGroup(group) {
 // so the UI does not offer buttons that would be refused.
 
 function openModal(modal) {
+  modalOpener.set(modal, document.activeElement);
   modal.hidden = false;
   document.body.classList.add("modal-open");
   modal
@@ -5615,15 +5970,41 @@ function openModal(modal) {
 }
 
 function closeModal(modal) {
+  const opener = modalOpener.get(modal);
+  const held = !document.activeElement || document.activeElement === document.body || modal.contains(document.activeElement);
+  modalOpener.delete(modal);
   modal.hidden = true;
+  if (held && opener && opener.isConnected && opener.getClientRects().length) {
+    opener.focus({ preventScroll: true });
+  }
   if (!document.querySelector(".modal:not([hidden])")) {
     document.body.classList.remove("modal-open");
   }
   if (modal === el.cameraModal) stopCamera();
+  if (modal === el.linksModal) stopLinksRefresh();
   // A preview closed before its file arrived stops waiting for it.
   if (modal === el.mdModal && State.mdAbort) State.mdAbort.abort();
   // A staged picture holds an object URL; abandoning the dialog releases it.
   if (modal === el.groupModal) clearStagedGroupPhoto();
+}
+
+const modalOpener = new WeakMap(); // dialog -> what had the focus before it
+
+/** Tab goes round inside a dialog rather than off into the page behind it. */
+function keepTabInside(e, box) {
+  const stops = [
+    ...box.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])',
+    ),
+  ].filter((n) => n.getClientRects().length);
+  if (!stops.length) return;
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  const at = document.activeElement;
+  if (!box.contains(at) || (e.shiftKey ? at === first : at === last)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  }
 }
 
 function showModalError(node, message) {
@@ -5694,7 +6075,7 @@ function clearStagedGroupPhoto() {
  */
 function renderMemberPicker(chosen) {
   const needle = el.groupMemberSearch.value.trim().toLowerCase();
-  const people = State.contacts.filter(
+  const people = State.everyone.filter(
     (u) =>
       !needle ||
       String(u.full_name).toLowerCase().includes(needle) ||
@@ -5737,6 +6118,8 @@ function createGroup() {
   const name = el.groupName.value.trim();
   if (!name) {
     showModalError(el.groupModalError, "Give the group a name.");
+    el.groupName.setAttribute("aria-invalid", "true");
+    el.groupName.addEventListener("input", () => el.groupName.removeAttribute("aria-invalid"), { once: true });
     el.groupName.focus();
     return;
   }
@@ -5807,7 +6190,7 @@ function renderGroupInfo(group) {
   // Everyone sees the roster; only an admin is offered the controls that
   // change it — the server refuses the rest either way.
   const inGroup = new Set(group.members.map((m) => m.id));
-  const addable = State.contacts.filter((u) => !inGroup.has(u.id));
+  const addable = State.everyone.filter((u) => !inGroup.has(u.id));
 
   // The default group has a fixed roster: everybody approved is in it and
   // stays in it. So the controls that would take somebody out of it are not
@@ -6646,7 +7029,7 @@ function showToast(title, msg, avatar, duration = 4000, onClick = null) {
     ${avatar ? `<img src="${escAttr(avatar)}" alt="">` : ""}
     <div class="toast-content">
       <div class="toast-name">${escHtml(title)}</div>
-      <div class="toast-msg">${escHtml(msg)}</div>
+      <div class="toast-msg">${Faces.paint(escHtml(msg))}</div>
     </div>`;
   if (onClick) toast.style.cursor = "pointer";
   toast.addEventListener("click", () => {
@@ -7264,14 +7647,17 @@ function isNearBottom() {
 function watchPaneGrowth() {
   if (typeof ResizeObserver !== "function") return;
 
-  let last = 0;
+  let last = "";
   const observer = new ResizeObserver(() => {
-    const height = el.messagesContainer.scrollHeight;
-    if (height === last) return;
-    last = height;
+    // The pane's own height too: a phone's keyboard takes half of it, and the
+    // newest message has to stay above the composer when it does.
+    const size = el.messagesContainer.scrollHeight + "/" + el.messagesWrap.clientHeight;
+    if (size === last) return;
+    last = size;
     if (State.stickBottom) scrollToBottom(true);
   });
   observer.observe(el.messagesContainer);
+  observer.observe(el.messagesWrap);
 }
 
 /**
@@ -7384,7 +7770,7 @@ function initPWA() {
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     State.deferredPrompt = e;
-    el.installBtn.style.display = "block";
+    el.installBtn.style.display = "grid";
     showInstallBanner();
   });
 
@@ -7411,7 +7797,7 @@ function showInstallBanner() {
   banner.innerHTML = `
     <p>Install UnivoChat for the best experience</p>
     <button class="install-banner-btn" type="button">Install</button>
-    <span class="install-banner-close" title="Dismiss">✕</span>`;
+    <button class="install-banner-close" type="button" title="Dismiss" aria-label="Dismiss">✕</button>`;
 
   banner
     .querySelector(".install-banner-btn")
@@ -7447,7 +7833,7 @@ const SEARCH_MIN_CHARS = 2;
 let searchDebounce;
 function handleSearch(q) {
   clearTimeout(searchDebounce);
-  el.searchClear.style.display = q ? "flex" : "none";
+  el.searchClear.style.display = q ? "grid" : "none";
 
   const needle = q.trim();
 
@@ -7543,7 +7929,7 @@ function highlight(text, needle) {
   if (!term) return safe;
 
   const pattern = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return safe.replace(new RegExp(pattern, "gi"), (hit) => `<mark>${hit}</mark>`);
+  return Faces.paint(safe.replace(new RegExp(pattern, "gi"), (hit) => `<mark>${hit}</mark>`));
 }
 
 // ── Event listeners ───────────────────────────────────────────
@@ -7791,6 +8177,7 @@ function bindEvents() {
 
   bindGroupUi();
   bindFilesPanel();
+  bindLinks();
   bindForwardUi();
   bindCameraUi();
   bindVoiceUi();
@@ -7821,6 +8208,30 @@ function bindEvents() {
     }
   });
 
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab" || e.defaultPrevented || galleryOpen()) return;
+    const open = document.querySelector(".modal:not([hidden])");
+    // An editor open inside the attendance window keeps its own.
+    if (open && !open.querySelector(".att-sheet:not([hidden])")) keepTabInside(e, open);
+  });
+
+  // The ✕ in the dialogs' search boxes; the sidebar's and the links' have more
+  // to do and bind their own.
+  document.querySelectorAll("[data-clears]").forEach((btn) => {
+    const field = $(btn.dataset.clears);
+    if (!field) return;
+    const sync = () => {
+      btn.hidden = !field.value;
+    };
+    field.addEventListener("input", sync);
+    field.addEventListener("focus", sync);
+    btn.addEventListener("click", () => {
+      field.value = "";
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      field.focus();
+    });
+  });
+
   el.backBtn.addEventListener("click", showSidebarView);
   el.sendBtn.addEventListener("click", sendMessage);
   bindMediaPicker();
@@ -7838,6 +8249,10 @@ function bindEvents() {
     sendMessage();
   });
   el.messageInput.addEventListener("input", sendTyping);
+  // A face pasted in as a bare character gets its picture.
+  el.messageInput.addEventListener("input", () => {
+    if (Faces.paintNode(el.messageInput, true)) placeCaretAtEnd(el.messageInput);
+  });
   el.messageInput.addEventListener("paste", (e) =>
     handleRichPaste(e, el.messageInput),
   );
@@ -7957,6 +8372,8 @@ function bindEvents() {
     }
 
     loadContacts(el.searchInput.value.trim());
+    if (!el.linksModal.hidden) loadLinks();
+    if (typeof Attendance !== "undefined") Attendance.refresh();
     if (chatOpen()) {
       markReadCurrent();
       fetchMessages(true);
@@ -8108,6 +8525,13 @@ function openChatFromUrl() {
 
   // Opened from a ring notification: show the call if it is still ringing.
   if (callId && typeof Call !== "undefined") Call.onPush({ call: callId });
+
+  // The reminder on the profile and admin pages leads here.
+  if (params.has("attendance") && typeof Attendance !== "undefined") {
+    history.replaceState(null, "", location.pathname);
+    Attendance.openToday();
+    return;
+  }
 
   if (!gid && !(uid && uid !== UNI.uid)) return;
 

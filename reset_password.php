@@ -50,18 +50,19 @@ $csrf = csrf_token();
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#2450DC">
+<meta name="theme-color" content="#E5EAF3">
 <meta name="robots" content="noindex,nofollow">
 <title>Reset Password – UnivoChat</title>
 <link rel="manifest" href="<?= base_url('manifest.json') ?>">
+<link rel="stylesheet" href="<?= asset_url('assets/css/theme.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/css/style.css') ?>">
-<link rel="icon" href="<?= base_url('assets/icons/icon.svg') ?>">
+<link rel="icon" type="image/png" href="<?= asset_url('assets/icons/logo-64.png') ?>">
 </head>
 <body class="auth-body">
 
 <div class="auth-card">
   <div class="auth-logo">
-    <img src="<?= base_url('assets/icons/icon.svg') ?>" alt="UnivoChat" width="64">
+    <img src="<?= asset_url('assets/icons/logo-192.png') ?>" alt="" width="84" height="84">
     <h1>Choose a new password</h1>
     <?php if ($valid): ?>
     <p>For <?= e($row['email']) ?></p>
@@ -126,7 +127,6 @@ $csrf = csrf_token();
 function togglePwd(id, btn) {
   const inp = document.getElementById(id);
   inp.type = inp.type === 'password' ? 'text' : 'password';
-  btn.style.opacity = inp.type === 'text' ? '1' : '0.5';
   btn.setAttribute('aria-pressed', inp.type === 'text' ? 'true' : 'false');
 }
 </script>

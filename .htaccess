@@ -56,6 +56,7 @@ AddDefaultCharset UTF-8
     AddType application/manifest+json  .webmanifest
     AddType image/svg+xml              .svg
     AddType text/javascript            .js
+    AddType font/woff2                 .woff2
 </IfModule>
 
 <IfModule mod_headers.c>
@@ -85,6 +86,7 @@ AddDefaultCharset UTF-8
     ExpiresActive On
     ExpiresByType image/png     "access plus 7 days"
     ExpiresByType image/svg+xml "access plus 7 days"
+    ExpiresByType font/woff2    "access plus 1 year"
     ExpiresByType text/css      "access plus 1 day"
     ExpiresByType text/javascript "access plus 1 day"
     ExpiresByType application/javascript "access plus 1 day"

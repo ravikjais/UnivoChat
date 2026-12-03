@@ -48,11 +48,13 @@ switch ($action) {
 
     case 'reject':
         query("UPDATE users SET status = 'rejected', is_online = 0, last_active = last_active WHERE id = ?", [$target]);
+        revoke_user_sessions($target);
         $msg = 'User rejected.';
         break;
 
     case 'disable':
         query("UPDATE users SET status = 'disabled', is_online = 0, last_active = last_active WHERE id = ?", [$target]);
+        revoke_user_sessions($target);
         $msg = 'User disabled.';
         break;
 

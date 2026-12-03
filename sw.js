@@ -5,7 +5,7 @@
 // Bumping this drops every cache that is not this one (see activate()).
 // style.css and app.js no longer need it: pages request them as ?v=<build>,
 // and a new build is simply a URL the cache has not seen yet.
-const CACHE_NAME = 'univochat-v21';
+const CACHE_NAME = 'univochat-v31';
 
 // Precached so the icons and manifest are there on a flaky line. The CSS and
 // JS are deliberately absent: pages ask for them by versioned URL, so a copy
@@ -16,7 +16,8 @@ const CACHE_NAME = 'univochat-v21';
 // would hand the visitor a stale CSRF token and every sign-in attempt would be
 // rejected.
 const STATIC_URLS = [
-  './assets/icons/icon.svg',
+  './assets/icons/logo-192.png',
+  './assets/emoji/uni.webp',
   './assets/icons/icon-192.png',
   './manifest.json',
 ];
@@ -65,10 +66,10 @@ self.addEventListener('fetch', event => {
           return new Response(
             '<!doctype html><meta charset="utf-8"><title>Offline</title>'
             + '<div style="font:16px/1.6 system-ui,sans-serif;text-align:center;margin:20vh auto;max-width:420px">'
-            + '<h1 style="color:#2450DC;font-size:1.4rem">You are offline</h1>'
-            + '<p style="color:#54656F">UnivoChat needs a connection. This page will work again once you are back online.</p>'
+            + '<h1 style="color:#506AA0;font-size:1.4rem">You are offline</h1>'
+            + '<p style="color:#43506B">UnivoChat needs a connection. This page will work again once you are back online.</p>'
             + '<button onclick="location.reload()" style="margin-top:1rem;padding:.7rem 1.4rem;border:0;border-radius:10px;'
-            + 'background:#2450DC;color:#fff;font-size:1rem;cursor:pointer">Retry</button></div>',
+            + 'background:#506AA0;color:#fff;font-size:1rem;cursor:pointer">Retry</button></div>',
             { headers: { 'Content-Type': 'text/html; charset=utf-8' }, status: 503 }
           );
         }

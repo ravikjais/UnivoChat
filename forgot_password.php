@@ -89,17 +89,18 @@ $token = csrf_token();
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#2450DC">
+<meta name="theme-color" content="#E5EAF3">
 <title>Forgot Password – UnivoChat</title>
 <link rel="manifest" href="<?= base_url('manifest.json') ?>">
+<link rel="stylesheet" href="<?= asset_url('assets/css/theme.css') ?>">
 <link rel="stylesheet" href="<?= asset_url('assets/css/style.css') ?>">
-<link rel="icon" href="<?= base_url('assets/icons/icon.svg') ?>">
+<link rel="icon" type="image/png" href="<?= asset_url('assets/icons/logo-64.png') ?>">
 </head>
 <body class="auth-body">
 
 <div class="auth-card">
   <div class="auth-logo">
-    <img src="<?= base_url('assets/icons/icon.svg') ?>" alt="UnivoChat" width="64">
+    <img src="<?= asset_url('assets/icons/logo-192.png') ?>" alt="" width="84" height="84">
     <h1>Forgot Password</h1>
     <p>We'll email you a link to choose a new one</p>
   </div>

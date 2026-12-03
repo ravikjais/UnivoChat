@@ -1,5 +1,5 @@
 -- =============================================================================
---  UnivoChat: database structure and required starting data, application 2.6.1
+--  UnivoChat: database structure and required starting data, application 2.8.0
 --
 --  For a NEW, EMPTY database only. It has no DROP statements, so importing it
 --  over an existing install fails instead of overwriting anything.
@@ -30,6 +30,96 @@ CREATE TABLE `app_settings` (
   `value` text NOT NULL,
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `attendance_access` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` int(10) unsigned NOT NULL,
+  `start_date` date NOT NULL,
+  `end_date` date DEFAULT NULL,
+  `opened_by` int(10) unsigned DEFAULT NULL,
+  `closed_by` int(10) unsigned DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_att_access_user` (`user_id`,`start_date`),
+  KEY `idx_att_access_opened` (`opened_by`),
+  KEY `idx_att_access_closed` (`closed_by`),
+  CONSTRAINT `fk_att_access_closed` FOREIGN KEY (`closed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_att_access_opened` FOREIGN KEY (`opened_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_att_access_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `attendance_changes` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` int(10) unsigned NOT NULL,
+  `att_date` date NOT NULL,
+  `old_value` varchar(8) DEFAULT NULL,
+  `new_value` varchar(8) DEFAULT NULL,
+  `changed_by` int(10) unsigned DEFAULT NULL,
+  `changed_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `idx_att_change_day` (`user_id`,`att_date`),
+  KEY `idx_att_change_by` (`changed_by`),
+  CONSTRAINT `fk_att_change_by` FOREIGN KEY (`changed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_att_change_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `attendance_holidays` (
+  `holiday_date` date NOT NULL,
+  `name` varchar(100) DEFAULT NULL,
+  `created_by` int(10) unsigned DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`holiday_date`),
+  KEY `idx_att_holiday_by` (`created_by`),
+  CONSTRAINT `fk_att_holiday_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `attendance_members` (
+  `user_id` int(10) unsigned NOT NULL,
+  `enabled` tinyint(1) NOT NULL DEFAULT 0,
+  `manager_id` int(10) unsigned DEFAULT NULL,
+  `cl_monthly` decimal(5,2) NOT NULL DEFAULT 0.00,
+  `credit_from` char(7) DEFAULT NULL,
+  `updated_by` int(10) unsigned DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`user_id`),
+  KEY `idx_att_member_manager` (`manager_id`),
+  KEY `idx_att_member_by` (`updated_by`),
+  CONSTRAINT `fk_att_member_by` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_att_member_manager` FOREIGN KEY (`manager_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_att_member_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `attendance_records` (
+  `user_id` int(10) unsigned NOT NULL,
+  `att_date` date NOT NULL,
+  `code` enum('P','L','WFH','WO','H','CO') NOT NULL,
+  `leave_type` enum('CL','PL') DEFAULT NULL,
+  `occasion` varchar(100) DEFAULT NULL,
+  `booking` char(16) DEFAULT NULL,
+  `created_by` int(10) unsigned DEFAULT NULL,
+  `updated_by` int(10) unsigned DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`user_id`,`att_date`),
+  KEY `idx_att_record_date` (`att_date`),
+  KEY `idx_att_record_booking` (`user_id`,`booking`),
+  KEY `idx_att_record_created` (`created_by`),
+  KEY `idx_att_record_updated` (`updated_by`),
+  CONSTRAINT `fk_att_record_created` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_att_record_updated` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_att_record_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -108,6 +198,24 @@ CREATE TABLE `group_typing` (
   KEY `fk_gtyping_user` (`user_id`),
   CONSTRAINT `fk_gtyping_group` FOREIGN KEY (`group_id`) REFERENCES `chat_groups` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_gtyping_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `leave_credits` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` int(10) unsigned NOT NULL,
+  `leave_type` enum('CL','PL','CO') NOT NULL,
+  `amount` decimal(6,2) NOT NULL,
+  `month_key` char(7) DEFAULT NULL,
+  `note` varchar(160) DEFAULT NULL,
+  `created_by` int(10) unsigned DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_credit_month` (`user_id`,`leave_type`,`month_key`),
+  KEY `idx_credit_by` (`created_by`),
+  CONSTRAINT `fk_credit_by` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_credit_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -236,6 +344,23 @@ CREATE TABLE `user_badges` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `user_sessions` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` int(10) unsigned NOT NULL,
+  `selector` char(24) NOT NULL,
+  `token_hash` char(64) NOT NULL,
+  `csrf_token` char(64) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `last_seen_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_session_selector` (`selector`),
+  KEY `idx_session_user` (`user_id`),
+  KEY `idx_session_seen` (`last_seen_at`),
+  CONSTRAINT `fk_session_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `user_stats` (
   `user_id` int(10) unsigned NOT NULL,
   `xp` int(10) unsigned NOT NULL DEFAULT 0,
@@ -275,6 +400,7 @@ CREATE TABLE `users` (
   `password` varchar(255) NOT NULL,
   `full_name` varchar(100) NOT NULL,
   `avatar` varchar(255) DEFAULT NULL,
+  `palette` varchar(20) DEFAULT NULL,
   `role` enum('user','admin','superadmin') NOT NULL DEFAULT 'user',
   `status` enum('pending','approved','rejected','disabled') NOT NULL DEFAULT 'pending',
   `is_online` tinyint(1) NOT NULL DEFAULT 0,
@@ -313,7 +439,7 @@ CREATE TABLE `users` (
 LOCK TABLES `users` WRITE;
 /*!40000 ALTER TABLE `users` DISABLE KEYS */;
 INSERT INTO `users` VALUES
-(1,'superadmin','admin@univochat.local','$2y$12$GlReSVckIIE3pdsnXxGhI.iwOmYrzn2vfwN59HUp27PLIinMhTqeu','Super Admin',NULL,'superadmin','approved',0,'2026-11-03 05:26:05',NULL,'2026-11-03 05:26:05');
+(1,'superadmin','admin@univochat.local','$2y$12$GlReSVckIIE3pdsnXxGhI.iwOmYrzn2vfwN59HUp27PLIinMhTqeu','Super Admin',NULL,NULL,'superadmin','approved',0,'2026-11-03 05:26:05',NULL,'2026-11-03 05:26:05');
 /*!40000 ALTER TABLE `users` ENABLE KEYS */;
 UNLOCK TABLES;
 

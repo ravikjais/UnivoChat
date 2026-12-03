@@ -79,7 +79,7 @@ foreach ($linkRows as $r) {
         'id'      => (int)$r['id'],
         'urls'    => $urls,
         // The message as plain text, line breaks kept; the client shortens it.
-        'text'    => mb_substr(trim($text), 0, 600),
+        'text'    => mb_substr(trim(uni_plain($text)), 0, 600),
         // An attachment's caption is labelled as one, so "see the drawing"
         // makes sense next to a link with no drawing in sight.
         'kind'    => (string)$r['type'],

@@ -15,7 +15,7 @@ if ($msg_id <= 0 || $emoji === '') {
 
 // Only the picker's own emoji are storable — that keeps arbitrary text out of
 // the reaction row and the chip list predictable.
-if (!in_array($emoji, REACTION_EMOJIS, true)) {
+if (!in_array($emoji, [...REACTION_EMOJIS, ...uni_chars()], true)) {
     json_response(['error' => 'That reaction is not available.'], 400);
 }
 

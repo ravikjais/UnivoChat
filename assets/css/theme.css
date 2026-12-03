@@ -1,0 +1,240 @@
+/* ══════════════════════════════════════════════════════════════
+   UnivoChat – Theme
+   Every colour, gradient, shadow, radius, space and duration the app uses.
+   style.css only ever reads these, so a new rhythm is a change to this file and
+   nothing else. The colours here are the default palette, Hydrangea; the others
+   people can choose are in palettes.css, which overrides the same names.
+
+   The reference is a blue hydrangea: petals that overlap, edges that let the
+   light through, slate blue at the heart fading to almost white.
+   ══════════════════════════════════════════════════════════════ */
+
+@font-face {
+  font-family: 'Figtree';
+  font-weight: 300 900;
+  font-display: swap;
+  src: url('../fonts/figtree-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+                 U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Figtree';
+  font-weight: 300 900;
+  font-display: swap;
+  src: url('../fonts/figtree-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+                 U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  color-scheme: light;
+
+  /* ── The four reference colours ─────────────────────────────── */
+  --slate:      #506AA0;   --slate-rgb:     80, 106, 160;
+  --hydrangea:  #96AFD8;   --hydrangea-rgb: 150, 175, 216;
+  --powder:     #C6D4EC;   --powder-rgb:    198, 212, 236;
+  --petal:      #E5EAF3;   --petal-rgb:     229, 234, 243;
+
+  /* Slate taken darker, for text and for pressed or hovered fills. */
+  --slate-600:  #435A8C;
+  --slate-700:  #374B77;
+  --slate-800:  #2A3A5E;
+
+  /* Blue-grey neutrals. ink-3 is the lightest that still reads (4.5:1 or
+     better) on paper, mist, petal and a sent message; on powder use ink-2. */
+  --ink:        #1C2840;   --ink-rgb: 28, 40, 64;
+  --ink-2:      #43506B;
+  --ink-3:      #55627E;
+
+  --pill:       #10192B;   /* the calendar's chosen day, nearly black */
+
+  --white:      #FFFFFF;
+  --paper:      #FBFCFE;   --paper-rgb: 251, 252, 254;
+  --mist:       #F3F6FB;
+
+  /* ── Meaning, kept apart from the palette ───────────────────── */
+  --danger:       #B5302A;  --danger-rgb: 181, 48, 42;  --danger-deep: #8E221D;  --danger-tint: #FBE9E7;  --danger-line: #EFC1BC;
+  --success:      #1A6B4A;  --success-tint: #E2F2EA;    --success-line: #B5DCC9;
+  --warning:      #8A5200;  --warning-tint: #FDF0DB;    --warning-line: #F0D3A2;
+  --unread:       #B23A6C;  /* the pink a hydrangea turns: only ever a count of something unread */
+  --online:       #2E9B6B;
+  --tick-read:    #0A5FA3;
+  --gold:         #A66A00;
+
+  /* ── Roles ──────────────────────────────────────────────────── */
+  --primary:        var(--slate);
+  --primary-rgb:    var(--slate-rgb);
+  --primary-hover:  var(--slate-600);
+  --primary-text:   var(--slate-700);   /* links and active labels on any light surface */
+  --primary-light:  var(--petal);
+  --primary-soft:   var(--mist);
+
+  --canvas:         var(--petal);
+  --surface:        var(--paper);
+  --surface-2:      var(--mist);
+  --reading:        #F6F8FC;            /* behind message text */
+  --hover:          rgba(var(--hydrangea-rgb), .20);
+
+  --msg-out:        #D9E3F4;
+  --msg-out-line:   #C3D2EA;
+  --msg-in:         var(--white);
+  --msg-in-line:    #E0E6F0;
+
+  --text:           var(--ink);
+  --text-sec:       var(--ink-2);
+  --text-muted:     var(--ink-3);
+  --on-accent:      var(--white);
+
+  --border:         #DFE5EF;
+  --border-strong:  #C5CFE0;
+  --field-border:   #8291AF;            /* 3:1 against paper, so a field has an edge everyone can see */
+
+  /* ── The blooms behind the dashboard ────────────────────────── */
+  /* Deep, mid, light, palest, and the second hue a palette may bring. */
+  --b1-rgb: 80, 106, 160;   --b2-rgb: 150, 175, 216;   --b3-rgb: 198, 212, 236;   --b4-rgb: 229, 234, 243;   --b5-rgb: 150, 175, 216;
+  --g-ambient-base: linear-gradient(218deg, #96AFD8 0%, #C6D4EC 34%, #E5EAF3 62%, #F3F6FB 100%);
+  --g-pale-base:    linear-gradient(205deg, #D9E2F1 0%, #E5EAF3 46%, #F3F6FB 100%);
+
+  /* ── The calendar's bar, and the landscape on its card ───────── */
+  --sky-1: #A6C6EE;   --sky-2: #F5EDCB;
+  --sc-1: #A6BDC6;    --sc-2: #C9D5D2;    --sc-3: #F1D9C2;   --sc-glow: #F7BD93;
+  --sc-r1: #A3B5BE;   --sc-r2: #6F8FB5;   --sc-r3: #3C4F6B;
+
+  /* ── The sidebar, the pane behind a conversation, your messages ─ */
+  /* Plain here; the palette's sky is washed into them below. */
+  --g-side-flat: var(--petal);    --g-side: linear-gradient(172deg, var(--powder), var(--mist));
+  --g-chat-flat: var(--petal);    --g-chat: linear-gradient(160deg, var(--mist), var(--petal));
+  --g-out-flat:  var(--msg-out);  --g-out:  none;
+  --bubble-edge: rgba(255, 255, 255, .8);
+  --bubble-shadow: 0 1px 2px rgba(var(--ink-rgb), .05), 0 5px 16px rgba(var(--shadow-tint), .09);
+
+  /* ── Gradients ──────────────────────────────────────────────── */
+  /* Each has a flat fallback, used first wherever the gradient is. */
+  --g-ambient-flat: var(--petal);
+  /* Petals: each is deepest at its heart and thins to a lit edge, so where two
+     overlap the edge of one shows through the other. Sized in vmax, so they
+     stay petals whatever the shape of the window. */
+  --g-ambient:
+    radial-gradient(19vmax 15vmax at calc(100% - 17vmax) -1vmax, rgba(var(--b1-rgb), .70) 0%, rgba(var(--b1-rgb), .40) 56%, rgba(var(--b2-rgb), .46) 91%, rgba(var(--b3-rgb), .52) 98.8%, rgba(var(--b3-rgb), 0) 100%),
+    radial-gradient(16vmax 20vmax at calc(100% + 1vmax) 15vmax, rgba(var(--b1-rgb), .84) 0%, rgba(var(--b1-rgb), .54) 56%, rgba(var(--b2-rgb), .54) 91%, rgba(var(--b3-rgb), .54) 98.8%, rgba(var(--b3-rgb), 0) 100%),
+    radial-gradient(20vmax 17vmax at calc(100% - 16vmax) 19vmax, rgba(var(--b1-rgb), .44) 0%, rgba(var(--b5-rgb), .56) 56%, rgba(var(--b3-rgb), .50) 91%, rgba(var(--b4-rgb), .52) 98.8%, rgba(var(--b4-rgb), 0) 100%),
+    radial-gradient(17vmax 16vmax at calc(100% + 1vmax) -4vmax, rgba(var(--b1-rgb), .95) 0%, rgba(var(--b1-rgb), .72) 56%, rgba(var(--b2-rgb), .46) 91%, rgba(var(--b2-rgb), .40) 98.8%, rgba(var(--b2-rgb), 0) 100%),
+    radial-gradient(23vmax 18vmax at calc(100% - 38vmax) -5vmax, rgba(var(--b5-rgb), .62) 0%, rgba(var(--b5-rgb), .40) 56%, rgba(var(--b3-rgb), .48) 91%, rgba(var(--b4-rgb), .50) 98.8%, rgba(var(--b4-rgb), 0) 100%),
+    radial-gradient(18vmax 23vmax at calc(100% - 2vmax) 42vmax, rgba(var(--b5-rgb), .66) 0%, rgba(var(--b5-rgb), .44) 56%, rgba(var(--b3-rgb), .50) 91%, rgba(var(--b4-rgb), .50) 98.8%, rgba(var(--b4-rgb), 0) 100%),
+    radial-gradient(21vmax 16vmax at calc(100% - 33vmax) 26vmax, rgba(var(--b3-rgb), .70) 0%, rgba(var(--b3-rgb), .46) 56%, rgba(var(--b3-rgb), .34) 91%, rgba(var(--b4-rgb), .42) 98.8%, rgba(var(--b4-rgb), 0) 100%),
+    radial-gradient(64% 84% at 100% 4%,   rgba(var(--b1-rgb), .34) 0%, rgba(var(--b2-rgb), .42) 42%, rgba(var(--b2-rgb), 0) 78%),
+    radial-gradient(46% 60% at 0% 100%,   rgba(var(--b3-rgb), .80) 0%, rgba(var(--b3-rgb), 0) 70%),
+    var(--g-ambient-base);
+
+  /* The same light from the same corner, for a narrow screen or a dense one. */
+  --g-ambient-soft:
+    radial-gradient(52vmin 44vmin at calc(100% + 2vmin) -8vmin, rgba(var(--b1-rgb), .40) 0%, rgba(var(--b2-rgb), .46) 56%, rgba(var(--b3-rgb), .46) 91%, rgba(var(--b3-rgb), .50) 98.8%, rgba(var(--b3-rgb), 0) 100%),
+    radial-gradient(48vmin 34vmin at calc(100% - 48vmin) -10vmin, rgba(var(--b5-rgb), .46) 0%, rgba(var(--b5-rgb), .28) 56%, rgba(var(--b3-rgb), .44) 91%, rgba(var(--b4-rgb), .50) 98.8%, rgba(var(--b4-rgb), 0) 100%),
+    linear-gradient(200deg, var(--powder) 0%, var(--petal) 44%, var(--mist) 100%);
+
+  /* Round dense content, and across the head of a dialog: the tone without the
+     petals, so no edge runs behind a date or a title. */
+  --g-ambient-pale:
+    radial-gradient(70% 60% at 100% 0%, rgba(var(--b3-rgb), .95) 0%, rgba(var(--b3-rgb), 0) 100%),
+    var(--g-pale-base);
+  --g-head: linear-gradient(100deg, var(--mist) 0%, var(--petal) 52%, var(--powder) 100%);
+
+  --g-surface-flat: #D6E0F1;
+  --g-surface:      linear-gradient(100deg, #CBD8EE 0%, #DCE5F3 58%, #E5EAF3 100%);
+
+  --g-accent-flat:  var(--slate);
+  --g-accent:       linear-gradient(135deg, #5A75AD 0%, #506AA0 48%, #445C8F 100%);
+  --g-accent-hover: linear-gradient(135deg, #506AA0 0%, #46609A 48%, #3A5083 100%);
+
+  /* ── Depth ──────────────────────────────────────────────────── */
+  --shadow-tint:    55, 75, 119;
+  --shadow-deep:    42, 58, 94;
+  --shadow-sm:      0 1px 2px rgba(var(--ink-rgb), .06);
+  --shadow-md:      0 1px 2px rgba(var(--ink-rgb), .05), 0 8px 24px rgba(var(--shadow-tint), .12);
+  --shadow-lg:      0 2px 6px rgba(var(--ink-rgb), .06), 0 24px 60px rgba(var(--shadow-deep), .20);
+  --shadow-primary: 0 1px 2px rgba(var(--ink-rgb), .12), 0 6px 16px rgba(var(--slate-rgb), .26);
+
+  /* ── Focus ──────────────────────────────────────────────────── */
+  --focus-width:    2px;
+  --focus-color:    var(--slate-700);
+  --ring:           0 0 0 3px rgba(var(--hydrangea-rgb), .55);
+
+  /* ── Shape ──────────────────────────────────────────────────── */
+  --radius-xs:      8px;
+  --radius-sm:      10px;
+  --radius:         14px;
+  --radius-lg:      20px;
+  --radius-xl:      26px;
+  --radius-msg:     18px;
+  --radius-pill:    999px;
+
+  /* ── Space: a 4px step ──────────────────────────────────────── */
+  --s1: 4px;  --s2: 8px;  --s3: 12px;  --s4: 16px;  --s5: 20px;
+  --s6: 24px; --s8: 32px; --s10: 40px; --s14: 56px;
+
+  --sidebar-w:      360px;
+  --rail-w:         64px;
+  --header-h:       72px;
+  --column-w:       100%;               /* a chat uses the whole width of its pane */
+  --bubble-w:       820px;              /* a message stops here, so its lines stay readable */
+
+  /* ── Fields ─────────────────────────────────────────────────── */
+  --field-h:        46px;
+  --field-h-lg:     56px;
+  --field-pad:      14px;
+  --field-radius:   12px;
+  --field-bg:       var(--white);
+
+  /* ── Type ───────────────────────────────────────────────────── */
+  --font: 'Figtree', -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', system-ui, Roboto, sans-serif;
+  --fs-display: clamp(1.9rem, 1.2rem + 1.7vw, 2.75rem);
+  --fs-title:   1.3rem;
+  --fs-head:    1.08rem;
+  --fs-body:    .95rem;
+  --fs-sm:      .86rem;
+  --fs-xs:      .78rem;
+
+  /* ── Motion ─────────────────────────────────────────────────── */
+  --ease:           cubic-bezier(.3, .1, .2, 1);
+  --transition:     .17s var(--ease);        /* hover, focus, selection */
+  --spring:         .22s cubic-bezier(.3, 1.2, .5, 1);
+  --panel:          .26s cubic-bezier(.22, .8, .3, 1);   /* drawers, dialogs */
+
+  /* ── Attendance statuses ────────────────────────────────────── */
+  /* One hue per status: 50–200 tint surfaces, 600–800 carry text and fills.
+     Every text pair the module uses is at least 4.5:1. */
+  --a-blue-50: #F3F6FB;   --a-blue-100: #E5EAF3;   --a-blue-200: #C6D4EC;   --a-blue-600: #506AA0;   --a-blue-700: #374B77;   --a-blue-800: #2A3A5E;
+  --a-green-50: #ECF6F0;  --a-green-100: #D6EBDF;  --a-green-200: #B3DAC4;  --a-green-600: #1F7A52;  --a-green-700: #12573A;
+  --a-amber-50: #FDF5E8;  --a-amber-100: #FAE8CB;  --a-amber-200: #F2D49F;  --a-amber-600: #9C5A06;  --a-amber-700: #734104;
+  --a-teal-50: #E8F5F7;   --a-teal-100: #CFE9EE;   --a-teal-200: #A7D6DF;   --a-teal-600: #14727F;   --a-teal-700: #0C545E;
+  --a-violet-50: #F4F0FA; --a-violet-100: #E6DDF4; --a-violet-200: #D0C0EA; --a-violet-600: #6F4BAA; --a-violet-700: #51347F;
+  --a-slate-50: #F4F6FA;  --a-slate-100: #E9EDF4;  --a-slate-200: #D8DFEA;  --a-slate-600: #55627E;  --a-slate-700: #3B475F;
+  --a-red-50: #FDF2F1;    --a-red-100: #FADFDC;    --a-red-200: #F3C0BB;    --a-red-600: #C22E26;    --a-red-700: #931F19;
+}
+
+/* The sky of each palette, thinned with white until words sit on it easily. */
+@supports (color: color-mix(in srgb, red, blue)) {
+  :root {
+    --sky-1-soft: color-mix(in srgb, var(--sky-1) 62%, white);
+    --sky-2-soft: color-mix(in srgb, var(--sky-2) 62%, white);
+    --g-side: linear-gradient(176deg, color-mix(in srgb, var(--sky-1) 78%, white) 0%, color-mix(in srgb, var(--sky-1) 44%, white) 30%, color-mix(in srgb, var(--sky-2) 74%, white) 100%);
+    --g-chat:
+      radial-gradient(70% 62% at 100% 0%, color-mix(in srgb, var(--sky-1) 58%, transparent) 0%, transparent 100%),
+      radial-gradient(56% 60% at 34% 100%, color-mix(in srgb, var(--sky-2) 74%, transparent) 0%, transparent 100%),
+      radial-gradient(44% 56% at 0% 100%, color-mix(in srgb, var(--powder) 80%, transparent) 0%, transparent 100%),
+      radial-gradient(46% 54% at 4% 0%, color-mix(in srgb, var(--powder) 46%, transparent) 0%, transparent 100%),
+      radial-gradient(50% 56% at 100% 100%, color-mix(in srgb, var(--hydrangea) 30%, transparent) 0%, transparent 100%),
+      linear-gradient(160deg, var(--petal), var(--mist) 60%);
+    --g-out: linear-gradient(128deg, var(--sky-1-soft) 0%, color-mix(in srgb, var(--sky-1) 40%, white) 52%, var(--sky-2-soft) 100%);
+  }
+}
+
+/* Somebody who asks for more contrast gets flat surfaces and firmer edges. */
+@media (prefers-contrast: more) {
+  :root {
+    --g-ambient: none; --g-ambient-soft: none; --g-ambient-pale: none; --g-head: none; --g-surface: none;
+    --g-side: none; --g-chat: none; --g-out: none; --bubble-edge: var(--border-strong);
+    --ink-2: #2C374E; --ink-3: #3A465F;
+    --border: #A9B6CC; --border-strong: #74829D; --field-border: #55627E;
+  }
+}
