@@ -275,7 +275,7 @@ input[type="date"].form-input { font-variant-numeric: tabular-nums; }
 .auth-body:has(.auth-mascot) { gap: clamp(16px, 4vw, 72px); padding-inline: clamp(16px, 8vw, 150px); }
 .auth-body:has(.auth-mascot) .auth-card { flex: 0 0 auto; }
 .auth-logo { margin-bottom: 1.75rem; }
-.auth-logo img { width: 84px; height: 84px; margin: 0 0 .7rem -6px; }
+.auth-logo img { width: 76px; height: 76px; margin: 0 0 1rem; }
 .auth-logo h1  { font-size: 1.75rem; font-weight: 700; line-height: 1.2; }
 .auth-logo p   { color: var(--text-muted); font-size: var(--fs-body); margin-top: .3rem; overflow-wrap: anywhere; }
 .auth-card form .btn { margin-top: .35rem; }

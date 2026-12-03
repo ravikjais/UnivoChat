@@ -300,7 +300,7 @@ function notify_incoming_call(array $call): void {
         'title' => $call['media'] === 'video' ? 'Incoming video call' : 'Incoming voice call',
         'body'  => $from['name'],
         'icon'  => $icon,
-        'badge' => full_url('assets/icons/icon-192.png'),
+        'badge' => full_url('assets/icons/badge-96.png'),
         // Same tag as the follow-up below, so "Missed call" replaces the ring.
         'tag'   => 'call-' . (int)$call['id'],
         'url'   => full_url('dashboard.php?chat=' . (int)$call['caller_id'] . '&call=' . (int)$call['id']),
@@ -318,7 +318,7 @@ function notify_call_missed(array $call): void {
         'title' => $call['media'] === 'video' ? 'Missed video call' : 'Missed voice call',
         'body'  => $from['name'],
         'icon'  => full_url('assets/icons/icon-192.png'),
-        'badge' => full_url('assets/icons/icon-192.png'),
+        'badge' => full_url('assets/icons/badge-96.png'),
         'tag'   => 'call-' . (int)$call['id'],
         'url'   => full_url('dashboard.php?chat=' . (int)$call['caller_id']),
         'from'  => (int)$call['caller_id'],

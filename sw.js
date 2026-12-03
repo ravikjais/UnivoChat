@@ -5,7 +5,7 @@
 // Bumping this drops every cache that is not this one (see activate()).
 // style.css and app.js no longer need it: pages request them as ?v=<build>,
 // and a new build is simply a URL the cache has not seen yet.
-const CACHE_NAME = 'univochat-v31';
+const CACHE_NAME = 'univochat-v34';
 
 // Precached so the icons and manifest are there on a flaky line. The CSS and
 // JS are deliberately absent: pages ask for them by versioned URL, so a copy
@@ -16,7 +16,7 @@ const CACHE_NAME = 'univochat-v31';
 // would hand the visitor a stale CSRF token and every sign-in attempt would be
 // rejected.
 const STATIC_URLS = [
-  './assets/icons/logo-192.png',
+  './assets/icons/badge-96.png',
   './assets/emoji/uni.webp',
   './assets/icons/icon-192.png',
   './manifest.json',
@@ -192,7 +192,7 @@ self.addEventListener('push', event => {
     await self.registration.showNotification(data.title || 'UnivoChat', {
       body:      data.body  || 'New message',
       icon:      data.icon  || './assets/icons/icon-192.png',
-      badge:     data.badge || './assets/icons/icon-192.png',
+      badge:     data.badge || './assets/icons/badge-96.png',
       tag:       data.tag   || 'univochat',
       renotify:  true,
       timestamp: Date.now(),

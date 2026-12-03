@@ -65,7 +65,7 @@ if ($action === 'test') {
         'title' => 'UnivoChat',
         'body'  => 'Notifications are working on this device. 🎉',
         'icon'  => full_url('assets/icons/icon-192.png'),
-        'badge' => full_url('assets/icons/icon-192.png'),
+        'badge' => full_url('assets/icons/badge-96.png'),
         'tag'   => 'univochat-test',
         'url'   => full_url('dashboard.php'),
         'test'  => true,
